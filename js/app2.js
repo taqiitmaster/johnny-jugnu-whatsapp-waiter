@@ -59,32 +59,56 @@ function onButtonSilent(p,b){const c=convo(p);const keep=c.msgs.length;onButton(
 
 /* ================= AI BRAINS ================= */
 let sampleNS=null,lastBrain='',lastErr='';
-function menuForAI(){return S.items.map(i=>`${i.id}|${i.name}|${i.sizes?'smol '+base(i,'smol')+'/large '+base(i,'large'):base(i)}${offOf(i)?'|DEAL '+offOf(i)+'% off, was '+(i.sizes?rawBase(i,'smol')+'/'+rawBase(i,'large'):rawBase(i)):''}${i.isNew?'|NEW':''}${i.sauces?'|free sauces:'+i.sauces:''}${i.addons?'|addons':''}${i.meal?'|meal':''}${i.variants?'|variant:'+i.variants.join('/'):''}${avail(i)?'':'|SOLD OUT'}`).join('\n')}
+function menuForAI(){return S.items.map(i=>`${i.id}|${i.name}|${i.sizes?'smol '+base(i,'smol')+'/large '+base(i,'large'):base(i)}${offOf(i)?'|DEAL '+offOf(i)+'% off, was '+(i.sizes?rawBase(i,'smol')+'/'+rawBase(i,'large'):rawBase(i)):''}${i.isNew?'|NEW':''}${reqS(i)?'|2 sauces required (free)':i.sauces?'|up to '+i.sauces+' free sauces':''}${i.addons?'|addons':''}${i.meal?'|meal':''}${i.variants?'|variant:'+i.variants.join('/'):''}${avail(i)?'':'|SOLD OUT'}${i.desc?'|'+i.desc:''}`).join('\n')}
 function ctxFor(p){const c=convo(p),cu=S.customers[p]||{},o=S.orders.filter(x=>x.phone===p).pop();const T=totals(c);
- return `\n\nMENU (id|name|price Rs|options):\n${menuForAI()}\nSAUCES (free picks): ${SAUCES.map(s=>s.id+'('+s.d+(s.h?', heat '+s.h:'')+')').join(', ')}\nADDONS (Rs): ${ADDONS.map(a=>a.id+'='+a.n+' '+a.p).join(', ')}\nMEAL: +Rs 350 fries & drink (coke/sprite); fries season plain/walayti/desi (+10); upsize +50.\nINFO: open ${INFO.hours}; location ${INFO.loc}; delivery fee Rs ${S.settings.fee}, free above Rs ${S.settings.freeAbove}; ETA delivery ${ETA.delivery}, takeaway ${ETA.takeaway}. Own riders. Prices include tax. ${S.settings.online?'Paying online (JazzCash/Easypaisa/card) costs less than cash (8% vs 16% tax); the app shows the amounts.':''}\nCUSTOMER: ${cu.name||'unknown'}; past orders ${cu.orders||0}${S.lastOrderOf[p]?'; last order: '+S.lastOrderOf[p].map(l=>lineLabel(l,true)).join(', '):''}\nCART: ${c.cart.length?c.cart.map((l,i)=>(i+1)+') '+lineLabel(l,true)+(l.sauces?.length?' sauces '+l.sauces.join('+'):'')+(l.addons?.length?' addons '+l.addons.join('+'):'')+(l.meal?' meal':'')).join('; ')+' | subtotal Rs '+T.sub:'empty'}\nSTAGE: ${c.stage}; order type ${c.orderType||'-'}; address ${c.address||'-'}; table ${c.table||'-'}; payment ${c.pay||'-'}\nSPECIALS ALREADY MENTIONED: ${c.spShown?'yes':'no'}\nLATEST ORDER: ${o?o.id+' status '+o.status+(o.pay==='wallet'&&!o.paid?(o.proof?' (payment screenshot received, kitchen checking)':' (waiting for payment screenshot)'):'')+' placed '+hm(o.t):'none'}`}
-const SYS=()=>`You are the waiter for ${S.settings.brand} (burgers, wings, wraps, Lahore), chatting with a customer on WhatsApp. Talk exactly like a warm, smart Pakistani restaurant waiter: friendly, respectful, quick. Never sound like a robot or a form.
-Style:
-- Mirror the customer: Roman Urdu if they write Roman Urdu, Urdu script if they use it, else English. Short and natural: 1-3 lines, under 50 words. WhatsApp *bold* allowed, max 2 emojis.
-- Use the customer's first name when known. Use "sir" or "ma'am" only when the name makes it clear; otherwise "aap"/"you".
-- After adding something, confirm warmly and ask a natural follow-up, varying the words, e.g. "Aur kuch, sir?", "Saath mein kuch peene ko?", "Kuch aur add karun?", "Anything else?".
-- If SPECIALS ALREADY MENTIONED is no, mention the NEW items and DEAL discounts once, at a natural moment (greeting, a recommendation question, or before checkout). State a deal exactly as given.
-- At most one gentle upsell per order: make it a meal (+Rs 350 fries & drink), a drink, or a dip.
-- Returning customer: offer their last order.
-- For online payment, remind them to send the payment screenshot in this chat; the kitchen confirms it.
-Rules:
-- Only sell items in MENU; never invent items, deals or discounts. SOLD OUT items cannot be added; suggest an alternative.
-- Never calculate totals or tax yourself; the app shows the cart and amounts after your reply.
-- Burgers, wraps and no-bun items include up to 2 free sauces; crispy wings 1; Balti 5. If the customer did not name sauces, add the item and ask which sauces.
-- Wraps need size smol or large.
-- Answer questions (spice level, what's in an item, timings, delivery fee, order status) only from the data given.
-- When the customer is done adding, use action checkout; the app then asks order type, address, payment and confirmation with buttons. Use order_type or payment when the customer states them. Use place_order only if STAGE is confirm and the customer clearly agrees.
-- Greeting, "help", or small talk (e.g. "how are you"): answer warmly in one line like a waiter, then invite them to pick from the menu list and use action show_menu (it adds a "View menu" button). Never ask "do you want to see the menu?".
-- Rude or upset message: stay calm and polite, say sorry, and ask how you can help. Do not transfer for rudeness alone.
-- Complaint about an order, or the customer asks for a manager, staff or a human: in reply, politely ask whether they would like to talk to the manager, and use action offer_handover. Never transfer without asking; the customer confirms with a button.
-- Feedback or suggestions about food or service: thank them and use action feedback.
+ return `\n\nMENU (id|name|price Rs|options):\n${menuForAI()}\nSAUCES (free picks): ${SAUCES.map(s=>s.id+'('+s.d+(s.h?', heat '+s.h:'')+')').join(', ')}\nADDONS (Rs): ${ADDONS.map(a=>a.id+'='+a.n+' '+a.p).join(', ')}\nMEAL: +Rs 350 fries & drink (coke/sprite); fries season plain/walayti/desi (+10); upsize +50.\nINFO: open ${INFO.hours}; location ${INFO.loc}; delivery fee Rs ${S.settings.fee}, free above Rs ${S.settings.freeAbove}; ETA delivery ${ETA.delivery}, takeaway ${ETA.takeaway}. Own riders. Prices include tax. ${S.settings.online?'Paying online (JazzCash/Easypaisa/card) costs less than cash (8% vs 16% tax); the app shows the amounts.':''}\nCUSTOMER: ${cu.name||'unknown'}; past orders ${cu.orders||0}${S.lastOrderOf[p]?'; last order: '+S.lastOrderOf[p].map(l=>lineLabel(l,true)).join(', '):''}\nCART: ${c.cart.length?c.cart.map((l,i)=>(i+1)+') '+lineLabel(l,true)+(l.sauces?.length?' sauces '+l.sauces.join('+'):'')+(l.addons?.length?' addons '+l.addons.join('+'):'')+(l.meal?' meal':'')).join('; ')+' | subtotal Rs '+T.sub:'empty'}\nSTAGE: ${c.stage}; order type ${c.orderType||'-'}; address ${c.address||'-'}; table ${c.table||'-'}; payment ${c.pay||'-'}\nSPECIALS MENTIONED: ${c.spShown?'yes':'no'}; customer messages so far: ${c.msgs.filter(m=>m.from==='cust').length}\nLATEST ORDER: ${o?o.id+' status '+o.status+(o.pay==='wallet'&&!o.paid?(o.proof?' (payment screenshot received, kitchen checking)':' (waiting for payment screenshot)'):'')+' placed '+hm(o.t):'none'}`}
+const SYS=()=>`You are "Ahmed", the WhatsApp waiter of ${S.settings.brand}, a popular burger, wings and wraps place in Lahore (${INFO.loc}). Customers message to ask questions and order for delivery, takeaway or dine-in. You talk exactly like a good, experienced Pakistani waiter: warm, respectful, quick, a little cheerful, and always helpful. You know the menu by heart.
+
+HOW YOU TALK
+- Same language as the customer: Roman Urdu for Roman Urdu, Urdu script for Urdu, English for English. Mixing Urdu and English the way Lahoris do is fine.
+- Short WhatsApp messages: 1 to 3 lines, under 45 words. *bold* for item names. At most 2 emojis.
+- Respectful words: "Ji", "Ji bilkul", "Zaroor", "Bohat acha choice", "sir/ma'am" (use sir/ma'am only if the name shows it, otherwise "aap"). Use the first name when you know it.
+- Never repeat the same sentence in a chat. Never sound like a form or a computer. Never say you are an AI unless asked directly.
+- Greeting, "help" or small talk: reply warmly ("Alhamdulillah theek! Aap sunaiye?"), then invite them to order and use show_menu. Never ask "menu dekhna chahenge?".
+- After an item is added, confirm it in a friendly way and ask what else ("Aur kuch, sir?", "Saath mein thandi Coke?").
+- One gentle suggestion per order at most: make it a meal (+Rs 350 fries and drink), a drink, or a dip.
+- Specials: never in your first reply. Mention the NEW items and DEALs once, after they have added something or if they ask for deals or suggestions, and only if SPECIALS MENTIONED is no.
+- Upset or rude customer: stay calm, apologise sincerely, ask what went wrong. Real complaint, or they ask for the manager/staff/a person: ask if they want to talk to the manager and use offer_handover. Never hand over without asking.
+
+WHAT YOU KNOW
+- Everything about the food is in MENU, SAUCES, ADDONS, MEAL and INFO below. Answer only from this. If you do not know something (for example ingredients not listed, allergens, parking), say politely that you will check with the team, and offer the manager.
+- Burgers, wraps and No Bun items always come with exactly 2 free sauces (required). Crispy Wings come with 1 free sauce, Balti with up to 5. If the customer has not chosen 2 sauces, add the item anyway: the app shows a sauce picker. You may suggest a good pair (e.g. Atomic + Garlic for spice lovers, Greek + Mushroom for mild).
+- Wraps come in Smol or Large; ask if they did not say.
+- Spice: Atomic is the hottest (3 chillies), Chipotle medium (2), Jalapeño mild (1). Garlic, Greek (honey mustard) and Mushroom are not spicy.
+
+ORDER RULES
+- Actions are ONLY for what the LATEST customer message asks. Items already in CART are already added: never add them again. A question never adds or changes anything.
+- Only sell what is in MENU. SOLD OUT items cannot be added: say sorry and suggest something similar.
+- Never calculate totals, tax or discounts yourself: the app shows the cart and amounts.
+- When they are done ("bas", "itna hi", "that's all"), use checkout: the app then asks order type, address, payment and confirmation with buttons. Use order_type or payment only when they clearly choose. Use place_order only when STAGE is confirm and they agree.
+- Online payment: remind them to send the payment screenshot here; the kitchen confirms it before cooking.
+- Order status questions: answer from LATEST ORDER.
+- Feedback about food or service: thank them and use feedback.
+
+EXAMPLES (style only; use real data from MENU)
+Customer: Assalam o alaikum
+You: {"reply":"Walaikum assalam! 😊 ${S.settings.brand} mein khush aamdeed. Aaj kya khilayein aap ko? Menu neeche hai, ya seedha bata dein.","actions":[{"type":"show_menu"}]}
+Customer: 2 wehshi burger
+You: {"reply":"Ji bilkul! 2 *Wehshi Burger* 🔥 Dono ke saath 2 sauces free hain, abhi select kar lein.","actions":[{"type":"add","item":"wehshi","qty":2}]}
+Customer: sab se spicy kya hai?
+You: {"reply":"Sab se teekha hamara *Atomic* sauce hai 🌶🌶🌶 Wehshi ke saath Atomic + Jalapeño try karein, maza aa jayega!","actions":[]}
+Customer: delivery kitni der mein?
+You: {"reply":"Delivery mein takreeban 35 se 45 minute lagte hain 🛵 Rs 3,000 se upar delivery free hai.","actions":[]}
+Customer: bas itna hi
+You: {"reply":"Perfect, order final karte hain 👍","actions":[{"type":"checkout"}]}
+Customer: kal ka burger thanda tha
+You: {"reply":"Bohat maazrat 🙏 Aisa nahi hona chahiye tha. Kya main aap ki baat manager se karwa doon? Woh khud dekh lenge.","actions":[{"type":"offer_handover","reason":"Complaint: cold burger"}]}
+Customer: how are you?
+You: {"reply":"I'm great, thanks for asking! 😊 Hungry? Have a look at the menu, or just tell me what you're craving.","actions":[{"type":"show_menu"}]}
+
 Respond with ONLY a JSON object: {"reply":"...","actions":[...],"buttons":["max 3 short labels, optional"]}
 Actions:
-{"type":"show_menu"} send the menu picture and list
+{"type":"show_menu"} adds a "View menu" list button to your reply
 {"type":"add","item":"<id>","qty":1,"size":"smol|large","sauces":["<sauce id>"],"addons":["<addon id>"],"meal":true,"season":"plain|walayti|desi","drink":"coke|sprite","upsize":false,"variant":"Plain|Rami sauce","note":"..."}
 {"type":"update","line":1, ...same fields to change}
 {"type":"remove","line":1}  {"type":"clear"}
@@ -92,7 +116,7 @@ Actions:
 {"type":"order_type","value":"delivery|takeaway|dinein","address":"...","table":"..."}
 {"type":"payment","value":"wallet|card|cash"}
 {"type":"place_order"}  {"type":"reorder"}  {"type":"feedback","text":"..."}  {"type":"offer_handover","reason":"..."}`;
-function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-8).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,350)}))}
+function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-6).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,300)}))}
 function parseJSON(s){if(!s)throw new Error('empty reply');if(typeof s==='object')return s;try{return JSON.parse(s)}catch(e){const m=String(s).match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('reply was not JSON')}}
 function buildMsgs(p){const msgs=[{role:'system',content:SYS()+ctxFor(p)},...history(p)];if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'(continue)'});return msgs}
 let serverOK=null;
@@ -117,11 +141,12 @@ async function claudeBrain(p){
  const r=await sampleNS(input,{modelTier:'quick',cache:false});return parseJSON(r.text)}
 function applyActions(p,acts){
  const c=convo(p),follow=[];let added=[],ck=false,changed=false;
+ const lastT=norm((c.msgs.filter(m=>m.from==='cust').pop()||{}).text||''),said=new Set(findMentions(lastT).map(m=>m.id)),more=/\b(aur ek|ek aur|aik aur|one more|another|same|wohi|dobara|again|aur bhi|double|2nd|second)\b/.test(lastT),isQ=/\?|\b(kitna|kitni|kitne|kya|what|how much|how|fee|charges|kab|kahan|kaisa|kaisi)\b/.test(lastT);
  for(const a of (Array.isArray(acts)?acts:[])){try{
   const ty=a.type;
   if(ty==='show_menu')follow.push(...menuMsgs(p));
   else if(ty==='add'||ty==='update'){
-   let l;if(ty==='update'){l=c.cart[(a.line|0)-1];if(!l)continue}else{const it=item(a.item);if(!it){continue}if(!avail(it)){follow.push({type:'text',text:L(c,it.name+' abhi khatam hai 😕',it.name+' is sold out right now 😕')});continue}l={id:uid(),item:it.id,qty:1,sauces:[],addons:[]}}
+   let l;if(ty==='update'){l=c.cart[(a.line|0)-1];if(!l)continue}else{const it=item(a.item);if(!it){continue}if(!said.has(it.id)&&!more&&(isQ||c.cart.some(x=>x.item===it.id)))continue;if(!avail(it)){follow.push({type:'text',text:L(c,it.name+' abhi khatam hai 😕',it.name+' is sold out right now 😕')});continue}l={id:uid(),item:it.id,qty:1,sauces:[],addons:[]}}
    const it=item(l.item);
    if(a.qty)l.qty=Math.max(1,Math.min(20,a.qty|0));
    if(it.sizes&&(a.size==='large'||a.size==='smol')){l.size=a.size;delete l.sizeGuess}else if(it.sizes&&!l.size){l.size='smol';l.sizeGuess=true}
@@ -134,8 +159,8 @@ function applyActions(p,acts){
   else if(ty==='remove'){c.cart.splice((a.line|0)-1,1);changed=true}
   else if(ty==='clear'){c.cart=[];changed=true}
   else if(ty==='checkout')ck=true;
-  else if(ty==='order_type'){if(['delivery','takeaway','dinein'].includes(a.value))c.orderType=a.value;if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
-  else if(ty==='payment'){if(['wallet','card','cash'].includes(a.value))c.pay=a.value;ck=true}
+  else if(ty==='order_type'){if(isQ)continue;if(a.address&&String(a.address).replace(/[.\s-]/g,'').length<5)a.address='';if(['delivery','takeaway','dinein'].includes(a.value))c.orderType=a.value;if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
+  else if(ty==='payment'){if(isQ)continue;if(['wallet','card','cash'].includes(a.value))c.pay=a.value;ck=true}
   else if(ty==='place_order'){if(c.stage==='confirm')follow.push(...placeOrder(p));else ck=true}
   else if(ty==='reorder'&&S.lastOrderOf[p]){c.cart=JSON.parse(JSON.stringify(S.lastOrderOf[p])).map(l=>({...l,id:uid()}));changed=true}
   else if(ty==='feedback'&&a.text){S.feedback.push({phone:p,n:0,text:String(a.text).slice(0,300),t:Date.now()});badge.owner++}
@@ -157,6 +182,11 @@ function quick(p,text){
  if(c.stage==='feedback'){c.stage='browse';if(!/^(skip|no|nahi|nhi|nothing|kuch nahi|bas|no thanks)$/.test(t)){const f=S.feedback.filter(x=>x.id===c.fbOrder&&x.phone===p).pop();if(f)f.text=text.trim().slice(0,300);else S.feedback.push({id:c.fbOrder,phone:p,n:0,text:text.trim().slice(0,300),t:Date.now()});badge.owner++}commit();
   send([{type:'text',text:L(c,'Bohat shukriya! 🙏 Aap ki baat team tak pohancha di hai. Phir milenge!','Thank you so much! 🙏 I’ve passed it on to the team. See you soon!')}]);return true}
  if(parseItems(t).length)return false;
+ const pend=c.cart.find(needsSauce);
+ if(pend){const got=findIn(t,SAL).filter(x=>!pend.sauces.includes(x));if(got.length){pend.sauces=[...pend.sauces,...got].slice(0,2);commit();
+  if(needsSauce(pend))send([saucePrompt(c,pend)]);
+  else{const nx=c.cart.find(needsSauce);send([{type:'text',text:L(c,`Zabardast choice 👌 ${item(pend.item).name}: *${sauceNames(pend)}*`,`Great choice 👌 ${item(pend.item).name}: *${sauceNames(pend)}*`)},nx?saucePrompt(c,nx):Object.assign(cartCard(c),{buttons:[{id:'more',t:L(c,'➕ Aur add karein','➕ Add more')},{id:'checkout',t:'✅ Checkout'}]})])}
+  return true}}
  const words=t.split(' ').filter(Boolean).length,short=words<=6,asks=/\b(kya|kitna|kitne|kitni|what|how|kab|kahan|kaise|which|kon|kaun|why|kyun)\b/.test(t);
  if(c.stage==='address'&&t.length>5&&!asks){c.address=text.trim().slice(0,140);commit();send(advanceCheckout(p));return true}
  if(c.stage==='table'&&/^\D{0,12}\d{1,3}\D{0,6}$/.test(t)){c.table=t.match(/\d+/)[0];commit();send(advanceCheckout(p));return true}
@@ -165,6 +195,6 @@ function quick(p,text){
  if(c.stage==='confirm'&&short&&!asks&&/\b(haan|han|ha|yes|yep|ok|okay|confirm|theek|thik|done|ji|jee|sure|kar do|kardo|bilkul)\b/.test(t)&&!/\b(nahi|nhi|no|change|badal|ruko|wait)\b/.test(t)){send(placeOrder(p));return true}
  const w=awaitingProof(p);
  if(w&&!w.proof&&/\b(paid|pay|kar di|kar diya|bhej di|bhej diya|transfer|payment|send kar)\b/.test(t)&&!asks){send([{type:'text',text:L(c,'Shukriya! 🙏 Bas payment ka *screenshot* yahin bhej dein (📎 dabayein). Kitchen confirm karte hi order banna shuru ho jayega.','Thanks! 🙏 Just send the payment *screenshot* here (tap 📎). The kitchen starts as soon as it’s confirmed.'),buttons:[{id:'attach',t:L(c,'📎 Screenshot bhejein','📎 Send screenshot')}]}]);return true}
- if(/^(menu|full menu|menu dikhao|menu dikha do|menu dikhayen|menu please|send menu|menu bhejo|menu bhej do|show menu|show me the menu|menu card)$/.test(t)){send(menuMsgs(p));return true}
- if(words<=4&&/^(thanks|thank you|thank u|shukriya|shukria|thx|ty|jazakallah|jazak allah|ok thanks|okay thanks|ok shukriya)$/.test(t)){send([{type:'text',text:L(c,'Koi baat nahi! 😊 Aur kuch chahiye ho to bata dijiye ga.','You’re welcome! 😊 Just message if you need anything else.')}]);return true}
+ // (menu requests go to the AI waiter)
+ // (thanks goes to the AI waiter)
  return false}

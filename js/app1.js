@@ -26,6 +26,11 @@ const MEAL_P=350,UP_P=50;
 const KEY='ordaJJ.v4';
 const ME=Math.random().toString(36).slice(2);
 const INFO={hours:'12 pm – 2 am daily',loc:'DHA Phase 6, Lahore'};
+// Burgers, wraps and No Bun items must have exactly 2 sauces.
+const reqS=it=>it&&['burgers','wraps','nobun'].includes(it.cat)?2:0;
+const needsSauce=l=>{const it=item(l.item);return reqS(it)&&(l.sauces||[]).length<reqS(it)};
+const sauceNames=l=>(l.sauces||[]).map(x=>(SAUCES.find(y=>y.id===x)||{}).n).filter(Boolean).join(' + ');
+function saucePrompt(c,l){const it=item(l.item),have=(l.sauces||[]).length;return{type:'text',text:have?L(c,`${it.name}: *${sauceNames(l)}* ✅ Ek aur sauce select karein 👇`,`${it.name}: *${sauceNames(l)}* ✅ Pick one more sauce 👇`):L(c,`${it.name} ke saath *2 sauces* select karein (free) 👇\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`,`Pick *2 sauces* for your ${it.name} (free) 👇\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`),buttons:[{id:'edit:'+l.id,t:L(c,'🥫 Sauces select karein','🥫 Choose sauces')}]}}
 
 /* ================= HELPERS ================= */
 const $=s=>document.querySelector(s);
@@ -110,14 +115,15 @@ function detectLang(c,text){if(/[\u0600-\u06ff]/.test(text)){c.lang='ur';return}
 
 /* ---------- canned message builders ---------- */
 function cartCard(c,title){const T=totals(c);return{type:'cart',title:title||L(c,'🛒 Aapka order','🛒 Your order'),lines:c.cart.map(l=>({...lineLabel(l),p:linePrice(l)})),T,showPay:false}}
-function menuMsgs(p){const c=convo(p);const sl=specialsLine(c);if(sl)c.spShown=true;return[{type:'text',menu:true,sp:sl,text:L(c,'Hamara menu neeche list mein hai 👇 Har burger aur wrap ke saath *2 sauces free*. List se select karein, ya seedha likh dein (jaise "2 wehshi burger garlic sauce").','Our menu is in the list below 👇 Every burger and wrap comes with *2 free sauces*. Pick from the list, or just type your order (e.g. "2 wehshi burgers with garlic sauce").')+(sl?'\n\n'+sl:''),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]}
+function menuMsgs(p){const c=convo(p);return[{type:'text',menu:true,sp:'',text:L(c,'Hamara menu neeche list mein hai 👇 Har burger aur wrap ke saath *2 sauces free*. List se select karein, ya seedha likh dein (jaise "2 wehshi burger garlic sauce").','Our menu is in the list below 👇 Every burger and wrap comes with *2 free sauces*. Pick from the list, or just type your order (e.g. "2 wehshi burgers with garlic sauce").'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]}
 function bestSellers(n=3){const cnt={};for(const o of HIST.slice(-600))for(const [id,q] of o.items)if(item(id)&&item(id).cat!=='drinks')cnt[id]=(cnt[id]||0)+q;return Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(id=>avail(item(id))).slice(0,n)}
 function addedFollowups(p,lines){
  const c=convo(p),out=[];const txt=L(c,'Ji bilkul, add kar diya ✅','Sure, added ✅')+'\n'+lines.map(l=>'• '+lineLabel(l,true)+((l.sauces||[]).length?' – '+l.sauces.map(x=>SAUCES.find(y=>y.id===x).n).join(' + '):'')).join('\n');
  out.push({type:'text',text:txt});
- const needS=lines.find(l=>item(l.item).sauces&&!(l.sauces||[]).length&&!l.noSauce);
+ const needS=lines.find(needsSauce)||lines.find(l=>item(l.item).sauces&&!reqS(item(l.item))&&!(l.sauces||[]).length&&!l.noSauce);
  const needSize=lines.find(l=>item(l.item).sizes&&l.sizeGuess);
- if(needS){const n=item(needS.item).sauces;out.push({type:'text',text:L(c,`${item(needS.item).name} ke saath konsi ${n>1?n+' sauces':'sauce'}? (free hain)\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`,`Which ${n>1?n+' sauces':'sauce'} with the ${item(needS.item).name}? (free)\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`),buttons:[{id:'edit:'+needS.id,t:L(c,'🥫 Choose sauces','🥫 Choose sauces')},{id:'nosauce:'+needS.id,t:L(c,'No sauce','No sauce')}]})}
+ if(needS&&reqS(item(needS.item)))out.push(saucePrompt(c,needS));
+ else if(needS){const n=item(needS.item).sauces;out.push({type:'text',text:L(c,`${item(needS.item).name} ke saath konsi ${n>1?n+' sauces':'sauce'}? (free hai)\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`,`Which ${n>1?n+' sauces':'sauce'} with the ${item(needS.item).name}? (free)\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`),buttons:[{id:'edit:'+needS.id,t:L(c,'🥫 Sauce select karein','🥫 Choose sauce')},{id:'nosauce:'+needS.id,t:L(c,'Bina sauce','No sauce')}]})}
  if(needSize)out.push({type:'text',text:L(c,`${item(needSize.item).name} *Smol* rakha hai (${rs(item(needSize.item).sizes.smol)}). Large chahiye?`,`I’ve put the ${item(needSize.item).name} as *Smol* (${rs(item(needSize.item).sizes.smol)}). Want it large?`),buttons:[{id:'large:'+needSize.id,t:L(c,'Make it Large (+Rs 310)','Make it Large (+Rs 310)')}]});
  const mealable=c.cart.filter(l=>item(l.item)?.meal&&!l.meal);
  const btn=[{id:'more',t:L(c,'➕ Add more','➕ Add more')},{id:'checkout',t:L(c,'✅ Checkout','✅ Checkout')}];
@@ -127,7 +133,8 @@ function addedFollowups(p,lines){
 }
 function advanceCheckout(p){
  const c=convo(p),out=[];
- if(!c.cart.length){out.push({type:'text',text:L(c,'Abhi cart khaali hai 🙂 Kya order karenge?','Your cart is empty 🙂 What would you like?'),buttons:[{id:'menu',t:'📋 Menu'}]});return out}
+ if(!c.cart.length){out.push({type:'text',text:L(c,'Abhi cart khaali hai 🙂 Kya order karenge?','Your cart is empty 🙂 What would you like?'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')}]});return out}
+ const ns=c.cart.find(needsSauce);if(ns){c.stage='browse';c._sb=true;out.push(saucePrompt(c,ns));return out}
  if(!c.orderType){c.stage='type';out.push({type:'text',text:L(c,'Order kaise chahiye?','How would you like your order?'),buttons:[{id:'type:delivery',t:'🛵 Delivery'},{id:'type:takeaway',t:'🥡 Takeaway'},{id:'type:dinein',t:'🍽 Dine-in'}]});return out}
  if(c.orderType==='delivery'&&!c.address){c.stage='address';out.push({type:'text',text:L(c,'Delivery address bhej dein (area aur ghar no.), ya location share kar dein 📍',' Please send your delivery address (area + house no.), or share your location 📍').trim(),buttons:[{id:'loc',t:'📍 Share location'}]});return out}
  if(c.orderType==='dinein'&&!c.table){c.stage='table';out.push({type:'text',text:L(c,'Aap konsi table pe hain? Table number bata dein.','Which table are you at? Send the table number.')});return out}

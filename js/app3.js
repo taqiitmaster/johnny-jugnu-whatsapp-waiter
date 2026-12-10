@@ -1,15 +1,16 @@
 async function brainRun(p,text){
  const c=convo(p);detectLang(c,text);await chain;
  if(quick(p,text))return;
- const b=S.settings.brain,order=[];
- if(b==='server'&&serverOK)order.push('server');else if(b==='groq'&&S.settings.groqKey)order.push('groq');else if(b==='claude'&&sampleNS)order.push('claude');else if(b==='auto'){if(serverOK)order.push('server');if(S.settings.groqKey)order.push('groq');if(sampleNS)order.push('claude')}
- for(const kind of order){
+ const order=[];if(serverOK!==false)order.push('server');if(S.settings.groqKey)order.push('groq');if(!order.length&&sampleNS)order.push('claude');
+ let tries=0;
+ for(const kind of order){if(tries++)await new Promise(r=>setTimeout(r,2500));
   setTyping(p,true);
   try{const out=kind==='server'?await serverBrain(p):kind==='groq'?await groq(p):await claudeBrain(p);setTyping(p,false);
    lastBrain=brainLabel(kind);lastErr='';renderBrain();
    let follow=applyActions(p,out.actions||[]);commit();
    let reply=String(out.reply||'').trim();
    let extra=follow.some(m=>m.buttons)?[]:(Array.isArray(out.buttons)?out.buttons.slice(0,3).map(x=>({id:'say',t:String(x).slice(0,24)})):[]);
+   if(c._sb){delete c._sb;reply=L(c,'Ji zaroor! Bas ek cheez reh gayi 👇','Sure! Just one thing first 👇')}
    const mm=follow.find(m=>m.menu);
    if(mm&&reply){follow=follow.filter(m=>m!==mm);extra=mm.buttons;if(mm.sp&&![...specials().nw,...specials().dl].some(i=>reply.toLowerCase().includes(i.name.toLowerCase())))reply+='\n\n'+mm.sp}
    if(c._offer){delete c._offer;if(reply&&/\?/.test(reply))extra=staffBtns(c);else follow.push(offerMsg(c))}
@@ -19,8 +20,9 @@ async function brainRun(p,text){
    if(!reply&&!follow.length)offline(p,text);
    await chain;return}
   catch(e){setTyping(p,false);lastErr=(kind==='server'?'Server: ':kind==='groq'?'Groq: ':'Claude: ')+String(e.message||e).slice(0,200)}}
- if(order.length){lastBrain='Offline demo (backup)';console.warn('Orda AI unavailable, backup answered:',lastErr)}else lastBrain='Offline demo';
- renderBrain();offline(p,text);await chain}
+ console.warn('Orda AI did not answer:',lastErr);lastBrain='AI unavailable';renderBrain();
+ const busy=/429|limit|busy|every model/i.test(lastErr);
+ botSay(p,{type:'text',text:L(c,busy?'Maazrat 🙏 Is waqt bohat orders aa rahe hain. Bas 1 minute baad dobara message kar dein.':'Maazrat 🙏 Abhi connection mein masla hai. Thori dair baad dobara message kar dein.',busy?'Sorry 🙏 We’re very busy right now. Please message again in a minute.':'Sorry 🙏 We’re having a connection problem. Please try again in a moment.')});await chain}
 
 /* ================= MENU IMAGE (canvas) ================= */
 let menuURL='',menuKey='';
@@ -61,12 +63,12 @@ function renderFlow(){
  <div class="hint" style="color:#667781;margin-top:6px">${esc(it.desc||'')}</div>
  ${it.sizes?`<div class="sec">Size</div>`+['smol','large'].map(s=>`<label class="opt"><input type="radio" name="sz" value="${s}" ${l.size===s?'checked':''}><span class="nm">${s==='smol'?'Smol':'Large'}</span><span class="pr">${rs(it.sizes[s])}</span></label>`).join(''):''}
  ${it.variants?`<div class="sec">Style</div>`+it.variants.map(v=>`<label class="opt"><input type="radio" name="vr" value="${esc(v)}" ${l.variant===v?'checked':''}><span class="nm">${esc(v)}</span></label>`).join(''):''}
- ${n?`<div class="sec">Sauces · pick up to ${n} (free)</div>`+SAUCES.map(s=>{const on=l.sauces.includes(s.id),dis=!on&&l.sauces.length>=n;return`<label class="opt${dis?' dis':''}"><input type="checkbox" name="sc" value="${s.id}" ${on?'checked':''} ${dis?'disabled':''}><span class="nm">${esc(s.n)} ${'🌶'.repeat(s.h)}<small>${esc(s.d)}</small></span></label>`}).join(''):''}
+ ${n?`<div class="sec">${reqS(it)?'Choose 2 sauces · required (free)':'Sauces · pick up to '+n+' (free)'}</div>`+SAUCES.map(s=>{const on=l.sauces.includes(s.id),dis=!on&&l.sauces.length>=n;return`<label class="opt${dis?' dis':''}"><input type="checkbox" name="sc" value="${s.id}" ${on?'checked':''} ${dis?'disabled':''}><span class="nm">${esc(s.n)} ${'🌶'.repeat(s.h)}<small>${esc(s.d)}</small></span></label>`}).join(''):''}
  ${it.addons?`<div class="sec">Add-ons</div>`+ADDONS.map(a=>`<label class="opt"><input type="checkbox" name="ad" value="${a.id}" ${l.addons.includes(a.id)?'checked':''}><span class="nm">${esc(a.n)}</span><span class="pr">+${rs(a.p)}</span></label>`).join(''):''}
  ${it.meal?`<div class="sec">Make it a meal</div><label class="opt"><input type="checkbox" name="ml" ${l.meal?'checked':''}><span class="nm">Fries + drink</span><span class="pr">+${rs(MEAL_P)}</span></label>${l.meal?SEASON.map(s=>`<label class="opt"><input type="radio" name="se" value="${s.id}" ${l.season===s.id?'checked':''}><span class="nm">${esc(s.n)}</span><span class="pr">${s.p?'+'+rs(s.p):''}</span></label>`).join('')+['coke','sprite'].map(d=>`<label class="opt"><input type="radio" name="dr" value="${d}" ${l.drink===d?'checked':''}><span class="nm">${d==='coke'?'Coke':'Sprite'}</span></label>`).join('')+`<label class="opt"><input type="checkbox" name="up" ${l.upsize?'checked':''}><span class="nm">Upsize fries &amp; drink</span><span class="pr">+${rs(UP_P)}</span></label>`:''}`:''}
  <div class="sec">Quantity</div><div class="qty"><button type="button" data-q="-1" aria-label="Less">−</button><b>${l.qty}</b><button type="button" data-q="1" aria-label="More">+</button></div>
  <input class="note" name="nt" maxlength="80" placeholder="Note for the kitchen (optional)" value="${esc(l.note||'')}">
- </div><div class="shf"><button type="button" data-addflow>${F.edit?'Update':'Add to order'} · ${rs(linePrice(l))}</button></div>`}
+ </div><div class="shf">${reqS(it)&&l.sauces.length<reqS(it)?`<button type="button" disabled>Choose 2 sauces (${l.sauces.length}/2)</button>`:`<button type="button" data-addflow>${F.edit?'Update':'Add to order'} · ${rs(linePrice(l))}</button>`}</div>`}
 sh.addEventListener('change',e=>{if(!F)return;const t=e.target,l=F.l,it=item(l.item);
  if(t.name==='sz')l.size=t.value;if(t.name==='vr')l.variant=t.value;
  if(t.name==='sc'){if(t.checked&&!l.sauces.includes(t.value)&&l.sauces.length<(it.sauces||0))l.sauces.push(t.value);if(!t.checked)l.sauces=l.sauces.filter(x=>x!==t.value)}
@@ -78,7 +80,7 @@ sh.addEventListener('click',e=>{const t=e.target.closest('button,[data-item]');i
  if(t.hasAttribute('data-x')){closeSheet();F=null;return}
  if(t.dataset.item){const it=item(t.dataset.item);if(avail(it))openFlow(it.id);return}
  if(t.dataset.q){F.l.qty=Math.max(1,Math.min(20,F.l.qty+(+t.dataset.q)));const sc=sh.querySelector('.shb').scrollTop;renderFlow();sh.querySelector('.shb').scrollTop=sc;return}
- if(t.hasAttribute('data-addflow')){const p=S.active,c=convo(p),l=F.l;if(!l.note)delete l.note;
+ if(t.hasAttribute('data-addflow')){const p=S.active,c=convo(p),l=F.l;if(needsSauce(l))return;if(!l.note)delete l.note;
   if(F.edit){const i=c.cart.findIndex(x=>x.id===F.lineId);if(i>=0)c.cart[i]=l}else c.cart.push(l);
   if(c.stage!=='browse'){c.stage='browse';c.pay=null}
   const lab=lineLabel(l);push(p,{from:'cust',type:'text',text:'🛒 '+lab.s+(lab.d?'\n'+lab.d:'')});const wasEdit=F.edit;F=null;closeSheet();commit();

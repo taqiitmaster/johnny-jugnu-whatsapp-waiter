@@ -23,7 +23,8 @@ Live orders and chats are saved in that browser, so screens on different devices
 
 1. On vercel.com: **Add New → Project → Import** this repo. No build settings needed.
 2. Open **Environment Variables** and add:
-   - `GROQ_API_KEY` = your key from console.groq.com (the AI waiter)
+   - `GEMINI_API_KEY` = your key from aistudio.google.com (the AI waiter)
+   - `GROQ_API_KEY` (optional) = backup, used only when Gemini is busy
    - `KITCHEN_PASSWORD` = password for the Kitchen screen
    - `MANAGER_PASSWORD` = password for the Manager screen
    - `OWNER_PASSWORD` = password for the Owner panel
@@ -31,13 +32,13 @@ Live orders and chats are saved in that browser, so screens on different devices
 3. Click **Deploy**. After changing a variable later, open **Deployments → ⋯ → Redeploy**.
 
 If you skip the passwords, the defaults are `kitchen123`, `manager123` and `owner123`; change them before showing anyone.
-The Groq key and passwords stay on the server (`api/chat.js`, `api/login.js`); the pages never see them.
+The AI keys and passwords stay on the server (`api/chat.js`, `api/login.js`); the pages never see them.
 
 ## How the bot's brain works
 
-1. **Groq on the server** (when `GROQ_API_KEY` is set). If one Groq model hits its free per-minute limit, the server tries the next one (`openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
-2. **Offline brain** – built-in rules, so the demo never freezes if the AI is slow,
-   rate-limited (free plan ≈ 8,000 tokens/minute) or offline.
+1. **Gemini on the server** (`GEMINI_API_KEY`). The server picks the newest Flash model your key can use and moves to the next one if it is busy; Groq is the backup if `GROQ_API_KEY` is set.
+   Groq works the same way: if one model hits its free per-minute limit, the server tries the next one (`openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, Llama 4 Scout, Kimi K2, Qwen3: whichever your key can use).
+2. If every model is busy, the customer is asked to message again in a minute. There is no rule-based backup brain: every reply comes from the AI.
 
 ## Demo tips
 
