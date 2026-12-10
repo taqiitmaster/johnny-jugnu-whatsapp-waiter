@@ -13,7 +13,8 @@ unofficial concept demo: not affiliated with Johnny & Jugnu, and no real orders 
 | `/` | Start page with links to all screens | none |
 | `/chat` | Customer WhatsApp (chat with the AI waiter) | none |
 | `/kitchen` | Kitchen screen (live orders, payment check) | `KITCHEN_PASSWORD` |
-| `/owner` | Owner panel (sales, orders, chats, customers, menu, settings) | `OWNER_PASSWORD` |
+| `/manager` | Manager: live chats, take over when a customer asks for the manager | `MANAGER_PASSWORD` |
+| `/owner` | Owner panel (sales, orders, customers, feedback, menu and deals) | `OWNER_PASSWORD` |
 
 Open each screen in its own tab or window on the same computer: they update each other live.
 Live orders and chats are saved in that browser, so screens on different devices do not share orders yet.
@@ -24,16 +25,17 @@ Live orders and chats are saved in that browser, so screens on different devices
 2. Open **Environment Variables** and add:
    - `GROQ_API_KEY` = your key from console.groq.com (the AI waiter)
    - `KITCHEN_PASSWORD` = password for the Kitchen screen
+   - `MANAGER_PASSWORD` = password for the Manager screen
    - `OWNER_PASSWORD` = password for the Owner panel
    - `GROQ_MODEL` (optional) = `openai/gpt-oss-120b` (default) or `openai/gpt-oss-20b`
 3. Click **Deploy**. After changing a variable later, open **Deployments → ⋯ → Redeploy**.
 
-If you skip the passwords, the defaults are `kitchen123` and `owner123`; change them before showing anyone.
+If you skip the passwords, the defaults are `kitchen123`, `manager123` and `owner123`; change them before showing anyone.
 The Groq key and passwords stay on the server (`api/chat.js`, `api/login.js`); the pages never see them.
 
 ## How the bot's brain works
 
-1. **Groq on the server** (when `GROQ_API_KEY` is set).
+1. **Groq on the server** (when `GROQ_API_KEY` is set). If one Groq model hits its free per-minute limit, the server tries the next one (`openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
 2. **Offline brain** – built-in rules, so the demo never freezes if the AI is slow,
    rate-limited (free plan ≈ 8,000 tokens/minute) or offline.
 
@@ -41,8 +43,8 @@ The Groq key and passwords stay on the server (`api/chat.js`, `api/login.js`); t
 
 - Tap the hint chips above the keyboard, or type freely in Roman Urdu or English.
 - "Chatting as" switches between a returning customer (Ali) and a new one (Sara).
-- Owner → Menu: rename items and change prices to show a prospect *their own* menu.
-- Owner → Settings → Reset demo clears live orders and chats before each meeting.
+- Owner → Menu: rename items and change prices; the WhatsApp menu updates straight away.
+- Before each meeting, open `/owner?reset` and sign in to clear live orders and chats.
 - Reports include about 5 months of made-up sample history so charts aren't empty.
 
 ## What the waiter does (v2)

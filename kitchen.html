@@ -53,6 +53,12 @@ html[data-screen=kitchen] #brainBadge{display:none}
 .out{margin-left:auto;background:none;border:1px solid #45443c;color:#e9e6dc;border-radius:20px;padding:5px 12px;font-size:12.5px;min-height:32px}
 html[data-screen=chat] .out,html[data-screen=all] .out{display:none}
 html[data-screen=owner] .brain{margin-left:auto}html[data-screen=owner] .out{margin-left:8px}
+html[data-screen=manager] #pChat,html[data-screen=manager] #pKitchen{display:none!important}
+html[data-screen=manager] #pOwner{display:block!important}
+html[data-screen=manager] #oTabs{display:none}
+html[data-screen=owner] #oTabs [data-o=chats],html[data-screen=owner] #oTabs [data-o=settings]{display:none}
+html:not([data-screen=all]) #brainBadge{display:none!important}
+html[data-screen=owner] .out,html[data-screen=manager] .out,html[data-screen=kitchen] .out{margin-left:auto!important}
 .gate{position:fixed;inset:0;z-index:50;background:#1c1b17;display:flex;align-items:center;justify-content:center;padding:20px}
 .gate[hidden]{display:none}
 .gcard{width:100%;max-width:360px;background:#26251f;border:1px solid #3a3931;border-radius:16px;padding:28px 24px;color:#f3f1ea}
@@ -170,7 +176,7 @@ html[data-screen=owner] .brain{margin-left:auto}html[data-screen=owner] .out{mar
  <div class="phone">
   <div class="wa" id="wa">
    <div class="wah"><div class="av" id="waAv">J&amp;J</div><div><b id="waName">Johnny &amp; Jugnu</b><span id="waSub">online</span></div><span class="vb">Business</span></div>
-   <div class="paused" id="pausedBar">Staff has taken over this chat. The bot is paused.</div>
+   <div class="paused" id="pausedBar">🙋 Our manager has joined this chat</div>
    <div class="wab" id="msgs" aria-live="polite"></div>
    <div class="hints" id="hints"></div>
    <form class="wai" id="sendForm">

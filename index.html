@@ -16,8 +16,9 @@ body{margin:0;min-height:100vh;background:var(--char);color:#f3f1ea;font-family:
 .logo i{width:36px;height:36px;border-radius:50%;background:var(--brand);display:grid;place-items:center;color:var(--char);font-style:normal;font-size:18px}
 h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:34px 0 10px;max-width:700px}
 .lead{color:#bdbab2;font-size:17px;max-width:640px;margin:0 0 34px;line-height:1.5}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-@media(max-width:780px){.cards{grid-template-columns:1fr}}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.cards{grid-template-columns:1fr}}
 a.card{display:flex;flex-direction:column;gap:8px;background:#26251f;border:1px solid #3a3931;border-radius:16px;padding:22px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
 a.card:hover,a.card:focus-visible{border-color:var(--brand);transform:translateY(-2px);outline:none}
 .ic{font-size:30px}
@@ -34,13 +35,13 @@ footer{color:#8d8a80;font-size:12.5px;text-align:center;padding:18px}
 <div class="wrap">
  <div class="logo"><i>O</i><span>ORDA</span></div>
  <h1>Your cafe’s AI waiter on WhatsApp.</h1>
- <p class="lead">Orda answers customers like a real waiter, takes their order, checks payment screenshots with the kitchen, and gives the owner a full picture of sales. Demo set up for Johnny &amp; Jugnu.</p>
+ <p class="lead">Orda answers customers like a real waiter, takes their order, checks payment screenshots with the kitchen, brings in the manager when needed, and gives the owner a full picture of sales.</p>
  <div class="cards">
-  <a class="card" href="/chat"><span class="ic">💬</span><span class="tag">Open to customers</span><h2>Customer WhatsApp</h2><p>Chat with the AI waiter like a customer: ask questions, see the menu picture, order, and pay.</p><span class="go">Open →</span></a>
+  <a class="card" href="/chat"><span class="ic">💬</span><span class="tag">Open to customers</span><h2>Customer WhatsApp</h2><p>Chat with the AI waiter like a customer: ask questions, browse the menu, order, and pay.</p><span class="go">Open →</span></a>
   <a class="card" href="/kitchen"><span class="ic">👨‍🍳</span><span class="tag lock">🔒 Password</span><h2>Kitchen screen</h2><p>New orders arrive with a sound. Staff check payment screenshots and move orders to ready and delivered.</p><span class="go">Sign in →</span></a>
-  <a class="card" href="/owner"><span class="ic">📊</span><span class="tag lock">🔒 Password</span><h2>Owner panel</h2><p>Sales, best sellers, busy hours, every order and chat, customer feedback, menu, deals and settings.</p><span class="go">Sign in →</span></a>
+  <a class="card" href="/manager"><span class="ic">🙋</span><span class="tag lock">🔒 Password</span><h2>Manager</h2><p>Live WhatsApp chats. When a customer asks for the manager, it alerts here and the manager replies in the same chat.</p><span class="go">Sign in →</span></a>
+  <a class="card" href="/owner"><span class="ic">📊</span><span class="tag lock">🔒 Password</span><h2>Owner panel</h2><p>Sales, best sellers, busy hours, every order, customers, feedback, and the menu with prices and deals.</p><span class="go">Sign in →</span></a>
  </div>
- <div class="tip"><b>Showing a cafe?</b> Open each screen in its own browser tab or window on the same computer. An order placed in Customer WhatsApp appears on the Kitchen screen and Owner panel instantly.</div>
 </div>
 <footer>Orda concept demo. Not affiliated with Johnny &amp; Jugnu. No real orders or payments.</footer>
 </body>

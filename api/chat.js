@@ -26,6 +26,9 @@ async function callGroq(body, key) {
 module.exports = async (req, res) => {
   const key = process.env.GROQ_API_KEY;
   const model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+  // Each Groq model has its own free per-minute limit, so when one is busy the next one answers.
+  const models = [model, ...String(process.env.GROQ_FALLBACK_MODELS || 'openai/gpt-oss-20b,llama-3.3-70b-versatile,llama-3.1-8b-instant').split(',')]
+    .map((m) => m.trim()).filter((m, i, a) => m && a.indexOf(m) === i);
 
   if (req.method === 'GET') {
     return res.status(200).json({ ok: true, configured: Boolean(key), model });
@@ -55,31 +58,29 @@ module.exports = async (req, res) => {
   }
   if (chars > MAX_CHARS) return res.status(413).json({ error: 'Conversation too long' });
 
-  const payload = {
-    model,
-    messages: clean,
-    temperature: 0.3,
-    max_tokens: 600,
-    response_format: { type: 'json_object' },
-  };
-  if (/gpt-oss/.test(model)) payload.reasoning_effort = 'low';
-
-  try {
-    let r = await callGroq(payload, key);
-    if (r.status === 400) {
-      delete payload.response_format;
-      r = await callGroq(payload, key);
+  let lastError = '';
+  for (const m of models) {
+    const payload = { model: m, messages: clean, temperature: 0.4, max_tokens: 500, response_format: { type: 'json_object' } };
+    if (/gpt-oss/.test(m)) payload.reasoning_effort = 'low';
+    try {
+      let r = await callGroq(payload, key);
+      if (r.status === 400) {
+        delete payload.response_format;
+        r = await callGroq(payload, key);
+      }
+      if (r.ok) {
+        const j = await r.json();
+        const content = j && j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : '';
+        if (content) return res.status(200).json({ content, model: m });
+        lastError = m + ': empty reply';
+        continue;
+      }
+      lastError = m + ': Groq ' + r.status + ' ' + (await r.text()).slice(0, 160);
+      if (r.status === 401) break; // bad key: other models will fail too
+    } catch (e) {
+      lastError = m + ': ' + String(e && e.message ? e.message : e).slice(0, 160);
     }
-    if (!r.ok) {
-      const text = await r.text();
-      return res.status(r.status === 429 ? 429 : 502).json({
-        error: (r.status === 429 ? 'Groq free limit reached, wait a minute. ' : 'Groq error ' + r.status + '. ') + text.slice(0, 200),
-      });
-    }
-    const j = await r.json();
-    const content = j && j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : '';
-    return res.status(200).json({ content });
-  } catch (e) {
-    return res.status(502).json({ error: 'Could not reach Groq: ' + String(e && e.message ? e.message : e).slice(0, 160) });
   }
+  console.error('Orda AI failed on every model:', lastError);
+  return res.status(502).json({ error: lastError || 'AI unavailable' });
 };

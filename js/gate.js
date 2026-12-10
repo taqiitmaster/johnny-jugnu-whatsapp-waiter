@@ -1,11 +1,11 @@
 /* Orda: password screen for the Kitchen and Owner pages. The password is checked on the server (api/login.js). */
 (function(){
  var scr=document.documentElement.dataset.screen;
- if(scr!=='kitchen'&&scr!=='owner')return;
+ if(scr!=='kitchen'&&scr!=='owner'&&scr!=='manager')return;
  var KEY='orda.session.'+scr, gate=document.getElementById('gate');
  function get(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
  function set(t){try{t?localStorage.setItem(KEY,t):localStorage.removeItem(KEY)}catch(e){}}
- function open(){document.documentElement.classList.add('authed');gate.hidden=true}
+ function open(){document.documentElement.classList.add('authed');gate.hidden=true;if(scr==='owner'&&/[?&]reset\b/.test(location.search)&&window.ordaReset)setTimeout(window.ordaReset,300)}
  function lock(msg){document.documentElement.classList.remove('authed');gate.hidden=false;var e=document.getElementById('gErr');e.textContent=msg||'';var p=document.getElementById('gPass');p.value='';setTimeout(function(){p.focus()},50)}
  var tok=get();
  if(tok){fetch('/api/login?token='+encodeURIComponent(tok)).then(function(r){return r.json()}).then(function(j){if(j&&j.ok&&j.role===scr)open();else{set('');lock('')}}).catch(function(){lock('Can’t reach the server. Check your internet and refresh.')})}

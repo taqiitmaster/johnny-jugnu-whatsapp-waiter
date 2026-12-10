@@ -23,7 +23,7 @@ const SAUCES=[{id:'jalapeno',n:'Jalapeño',h:1,d:'tangy, with a fresh jalapeño 
 const ADDONS=[{id:'jal',n:'Jalapeños',p:70},{id:'shrooms',n:'Shrooms',p:70},{id:'pickles',n:'Pickles',p:70},{id:'cheese',n:'Cheese',p:70},{id:'corn',n:'Sweet corn',p:70},{id:'patty',n:'Double patty',p:600},{id:'dip',n:'Sauce dip',p:200}];
 const SEASON=[{id:'plain',n:'Plain fries',p:0},{id:'walayti',n:'Walayti seasoning',p:10},{id:'desi',n:'Desi seasoning',p:10}];
 const MEAL_P=350,UP_P=50;
-const KEY='ordaJJ.v3';
+const KEY='ordaJJ.v4';
 const ME=Math.random().toString(36).slice(2);
 const INFO={hours:'12 pm – 2 am daily',loc:'DHA Phase 6, Lahore'};
 
@@ -53,7 +53,7 @@ function save(){S.v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}c
 let bc=null;try{bc=new BroadcastChannel('ordaJJ')}catch(e){}
 let room=null;
 function shareState(){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';const pkt={from:ME,v:S.v,s};try{bc&&bc.postMessage(pkt)}catch(e){}try{room&&room.emit('state',pkt)}catch(e){}}
-function receive(pkt){if(!pkt||pkt.from===ME||!pkt.s||pkt.v<=S.v)return;const key=S.settings.groqKey,active=S.active,before=S.orders.length;S=pkt.s;S.settings.groqKey=key;if(S.convos[active]||S.customers[active])S.active=active;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.orders.length>before)newOrderAlert();renderAll()}
+function receive(pkt){if(!pkt||pkt.from===ME||!pkt.s||pkt.v<=S.v)return;const key=S.settings.groqKey,active=S.active,before=S.orders.length,pb=Object.values(S.convos).filter(x=>x.paused).length;S=pkt.s;S.settings.groqKey=key;if(S.convos[active]||S.customers[active])S.active=active;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.orders.length>before)newOrderAlert();if(SCREEN==='manager'&&Object.values(S.convos).filter(x=>x.paused).length>pb)beep();renderAll()}
 if(bc)bc.onmessage=e=>receive(e.data);
 function commit(){save();renderAll();shareState()}
 
@@ -110,7 +110,7 @@ function detectLang(c,text){if(/[\u0600-\u06ff]/.test(text)){c.lang='ur';return}
 
 /* ---------- canned message builders ---------- */
 function cartCard(c,title){const T=totals(c);return{type:'cart',title:title||L(c,'🛒 Aapka order','🛒 Your order'),lines:c.cart.map(l=>({...lineLabel(l),p:linePrice(l)})),T,showPay:false}}
-function menuMsgs(p){const c=convo(p);const sl=specialsLine(c);if(sl)c.spShown=true;return[{type:'image',img:'menu',text:L(c,'Ye raha hamara menu 👇 Har burger aur wrap ke saath *2 sauces free*.','Here’s our menu 👇 Every burger and wrap comes with *2 free sauces*.')+(sl?'\n\n'+sl:'')},{type:'text',text:L(c,'Seedha bata dein kya chahiye (jaise "2 fillet burger garlic sauce ke saath"), ya list se select karein.','Just tell me what you’d like (e.g. "2 fillet burgers with garlic sauce"), or pick from the list.'),buttons:[{id:'list',t:L(c,'📋 View menu list','📋 View menu list')},{id:'reco',t:L(c,'⭐ Best sellers','⭐ Best sellers')}]}]}
+function menuMsgs(p){const c=convo(p);const sl=specialsLine(c);if(sl)c.spShown=true;return[{type:'text',menu:true,sp:sl,text:L(c,'Hamara menu neeche list mein hai 👇 Har burger aur wrap ke saath *2 sauces free*. List se select karein, ya seedha likh dein (jaise "2 wehshi burger garlic sauce").','Our menu is in the list below 👇 Every burger and wrap comes with *2 free sauces*. Pick from the list, or just type your order (e.g. "2 wehshi burgers with garlic sauce").')+(sl?'\n\n'+sl:''),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]}
 function bestSellers(n=3){const cnt={};for(const o of HIST.slice(-600))for(const [id,q] of o.items)if(item(id)&&item(id).cat!=='drinks')cnt[id]=(cnt[id]||0)+q;return Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(id=>avail(item(id))).slice(0,n)}
 function addedFollowups(p,lines){
  const c=convo(p),out=[];const txt=L(c,'Ji bilkul, add kar diya ✅','Sure, added ✅')+'\n'+lines.map(l=>'• '+lineLabel(l,true)+((l.sauces||[]).length?' – '+l.sauces.map(x=>SAUCES.find(y=>y.id===x).n).join(' + '):'')).join('\n');
@@ -176,10 +176,13 @@ function onButton(p,b){
  if(k==='paid'){return send([{type:'text',text:L(c,'Shukriya! 🙏 Payment ka *screenshot* yahin bhej dein (📎).','Thanks! 🙏 Please send the payment *screenshot* here (📎).'),buttons:[{id:'attach',t:'📎 Send screenshot'}]}])}
  if(k==='rate'){const [n,id]=arg.split(':');S.feedback.push({id,phone:p,n:+n,t:Date.now()});const o=S.orders.find(x=>x.id===id);if(o)o.rating=+n;if(+n<=2)badge.owner++;c.stage='feedback';c.fbOrder=id;commit();return send([{type:'text',text:+n>=4?L(c,'Wah, bohat shukriya! ⭐ Koi cheez jo hum aur behtar kar sakte hain? Likh dein, ya "skip".','Thank you so much! ⭐ Anything we could do even better? Type it, or "skip".'):L(c,'Maazrat chahte hain 🙏 Kya masla hua? Bata dein, manager khud dekhega.','We’re really sorry 🙏 What went wrong? Tell us and the manager will look into it personally.')}])}
  if(k==='reorder'){const last=S.lastOrderOf[p];if(last){c.cart=JSON.parse(JSON.stringify(last)).map(l=>({...l,id:uid()}));commit();return send([Object.assign(cartCard(c,L(c,'🔁 Pichla order','🔁 Same as last time')),{buttons:[{id:'more',t:'➕ Add more'},{id:'checkout',t:'✅ Checkout'}]})])}}
- if(k==='staff')return handover(p,'Customer asked for a person');
+ if(k==='staff'||k==='staffyes'){const r=c.offerHO||'Customer asked for the manager';c.offerHO='';return handover(p,r)}
+ if(k==='staffno'){c.offerHO='';commit();return send([{type:'text',text:L(c,'Ji theek hai 😊 Main yahin hoon. Bataiye aap ke liye kya laaun?','No problem 😊 I’m right here. What can I get you?'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')}]}])}
  if(k==='say')return brain(p,b.t);
 }
-function handover(p,reason){const c=convo(p);c.paused=true;c.handover=reason;badge.owner++;commit();botSay(p,{type:'text',text:L(c,'Main aap ko hamare staff se connect kar raha hoon 🙋 Bas thori der…','Connecting you to our staff 🙋 One moment…')});toast('Chat handed to staff: '+reason)}
+function handover(p,reason){const c=convo(p);c.paused=true;c.offerHO='';c.handover=reason;badge.owner++;commit();botSay(p,{type:'text',text:L(c,'Ji zaroor 🙏 Hamare manager abhi isi chat mein aap se baat karenge. Bas ek minute.','Of course 🙏 Our manager will reply to you right here in a minute.')})}
+function offerMsg(c){return{type:'text',text:L(c,'Kya main aap ko hamare manager se connect kar doon? 🙋','Would you like me to connect you to our manager? 🙋'),buttons:staffBtns(c)}}
+function staffBtns(c){return[{id:'staffyes',t:L(c,'Haan, connect karein','Yes, connect me')},{id:'staffno',t:L(c,'Nahi, shukriya','No, thanks')}]}
 
 /* ================= OFFLINE BRAIN ================= */
 const ALIAS=[['filletmax',['fillet pro max','fillet promax','filet pro max','fillet no bun','fillet bina bun']],['wehshimax',['wehshi pro max','wehshi promax','wahshi pro max','wehshi no bun','wehshi bina bun']],['nuggmeal',['nugg meal','nugget meal','nuggets meal','nug meal']],['nuggwrap',['nugg wrap','nugget wrap','nuggets wrap','nug wrap']],['tortilla',['tortilla wrap','tortila wrap','tortilla','tortila']],['fillet',['fillet burger','filet burger','fillet','filet','fillay']],['wehshi',['wehshi burger','wahshi burger','wehshi','wahshi','vehshi','wehshy','wehshii']],['crispywings',['crispy wings','crispy wing']],['gochu',['gochu wings','gochu']],['raminuggs',['rami nuggs','rami nuggets','rami nugget','rami nugs']],['ramiwings',['rami wings','rami wing','rami']],['tanji',['tanji wings','tanji']],['balti',['balti','bucket']],['nuggs',['nuggs','nuggets','nugget','nugs']],['coke',['coke','cola','coca cola']],['sprite',['sprite','7up']],['water',['water','pani','paani']]];

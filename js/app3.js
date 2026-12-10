@@ -7,16 +7,19 @@ async function brainRun(p,text){
   setTyping(p,true);
   try{const out=kind==='server'?await serverBrain(p):kind==='groq'?await groq(p):await claudeBrain(p);setTyping(p,false);
    lastBrain=brainLabel(kind);lastErr='';renderBrain();
-   const follow=applyActions(p,out.actions||[]);commit();
-   const reply=String(out.reply||'').trim();
-   const extra=follow.some(m=>m.buttons)?[]:(Array.isArray(out.buttons)?out.buttons.slice(0,3).map(x=>({id:'say',t:String(x).slice(0,24)})):[]);
+   let follow=applyActions(p,out.actions||[]);commit();
+   let reply=String(out.reply||'').trim();
+   let extra=follow.some(m=>m.buttons)?[]:(Array.isArray(out.buttons)?out.buttons.slice(0,3).map(x=>({id:'say',t:String(x).slice(0,24)})):[]);
+   const mm=follow.find(m=>m.menu);
+   if(mm&&reply){follow=follow.filter(m=>m!==mm);extra=mm.buttons;if(mm.sp&&![...specials().nw,...specials().dl].some(i=>reply.toLowerCase().includes(i.name.toLowerCase())))reply+='\n\n'+mm.sp}
+   if(c._offer){delete c._offer;if(reply&&/\?/.test(reply))extra=staffBtns(c);else follow.push(offerMsg(c))}
    if(reply&&!c.spShown&&[...specials().nw,...specials().dl].some(i=>reply.toLowerCase().includes(i.name.toLowerCase())))c.spShown=true;
    if(reply)botSay(p,{type:'text',text:reply.slice(0,900),buttons:extra.length?extra:undefined},250);
    follow.forEach(m=>botSay(p,m,380));
    if(!reply&&!follow.length)offline(p,text);
    await chain;return}
   catch(e){setTyping(p,false);lastErr=(kind==='server'?'Server: ':kind==='groq'?'Groq: ':'Claude: ')+String(e.message||e).slice(0,200)}}
- if(order.length){lastBrain='Offline demo (backup)';toast('AI not reachable, the backup brain answered')}else lastBrain='Offline demo';
+ if(order.length){lastBrain='Offline demo (backup)';console.warn('Orda AI unavailable, backup answered:',lastErr)}else lastBrain='Offline demo';
  renderBrain();offline(p,text);await chain}
 
 /* ================= MENU IMAGE (canvas) ================= */

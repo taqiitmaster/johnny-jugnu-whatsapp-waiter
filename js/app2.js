@@ -19,7 +19,10 @@ function offline(p,text){
  const ms=parseItems(t);
  if(c.stage==='address'&&!ms.length&&t.length>3&&!/\?|kya|kitna|what|how/.test(t)){c.address=text.trim();commit();return send(advanceCheckout(p))}
  if(c.stage==='table'&&!ms.length){const n=(t.match(/\d+/)||[t])[0];c.table=n;commit();return send(advanceCheckout(p))}
- if(/\b(staff|human|insaan|manager|complain|complaint|shikayat|call me|banda|person)\b/.test(t))return handover(p,'Customer asked for a person');
+ if(/\b(staff|human|insaan|manager|complain|complaint|shikayat|call me|banda|person|owner)\b/.test(t)){c.offerHO='Customer asked for the manager';commit();return send([{type:'text',text:L(c,'Ji bilkul, main samajh gaya 🙏 Kya main aap ko hamare manager se connect kar doon?','Sure, I understand 🙏 Would you like me to connect you to our manager?'),buttons:staffBtns(c)}])}
+ if(/\b(shut ?up|bakwas|stupid|idiot|chup|bekar|useless|pagal|nonsense)\b/.test(t))return send([{type:'text',text:L(c,'Maazrat agar mujh se koi ghalti hui ho 🙏 Bataiye main aap ki kya madad kar sakta hoon?','I’m sorry if I got something wrong 🙏 How can I help you?'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'staff',t:L(c,'🙋 Manager se baat','🙋 Talk to manager')}]}]);
+ if(/\b(how are you|how r u|how are u|kaise ho|kese ho|kaisay ho|kaise hain|kya haal|kia haal|haal hai|whats up|wassup)\b/.test(t))return send([{type:'text',text:L(c,'Main bilkul theek, poochne ka shukriya! 😊 Aap ke liye kya laaun? Neeche menu se select kar lein.','I’m doing great, thanks for asking! 😊 What can I get you? Pick anything from the menu below.'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]);
+ if(/^(help|madad|help me|i need help|support|assist|helo help|hi help)$/.test(t))return send([{type:'text',text:L(c,`Ji zaroor! 😊 ${S.settings.brand} mein khush aamdeed. Main aap ka order le leta hoon: neeche menu se select karein, ya seedha likh dein kya chahiye.`,`Of course! 😊 Welcome to ${S.settings.brand}. I’ll take your order: pick from the menu below, or just type what you’d like.`),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]);
  if(ms.length&&/\?|kya hai|kya hota|kya hain|what is|whats|what s|batao|bataen|tell me about|how many|kitne|kitni|kaisa|kaisi|spicy hai|tez hai/.test(t)&&!/\b(chahiye|chaiye|de do|dedo|bhej|order|add|want|i ll have|lagado|laga do|daal|dal do)\b/.test(t)&&!/\b\d+\b/.test(t)){
   const ids=[...new Set(ms.map(l=>l.item))];return send([{type:'text',text:ids.map(id=>{const it=item(id);return `*${it.name}* – ${it.sizes?'Smol '+rs(it.sizes.smol)+' / Large '+rs(it.sizes.large):rs(it.price)}\n${it.desc||''}${it.sauces?L(c,`\nIs ke saath ${it.sauces} sauce${it.sauces>1?'s':''} free.`,`\nComes with ${it.sauces} free sauce${it.sauces>1?'s':''}.`):''}`}).join('\n\n'),buttons:ids.slice(0,3).map(id=>({id:'item:'+id,t:'➕ '+item(id).name.slice(0,18)}))}])}
  if(ms.length){
@@ -48,9 +51,9 @@ function offline(p,text){
  if(/\b(cash|naqad|cod)\b/.test(t)&&c.cart.length){c.pay='cash';commit();return send(advanceCheckout(p))}
  if(c.stage==='confirm'&&/\b(haan|han|ha|yes|yep|ok|okay|confirm|theek|thik|done|g|ji|jee|sure|kar do|kardo)\b/.test(t))return send(placeOrder(p));
  if(/\b(bas|bus|checkout|thats all|that is all|done|order kar|place|itna hi|bill|finish|confirm)\b/.test(t)&&c.cart.length)return send(advanceCheckout(p));
- if(/^(hi|hello|hey|salam|slam|assalam|asalam|aoa|salaam|hy|helo)\b/.test(t)||t.length<3){const cu=S.customers[p];const back=cu&&cu.orders>0;return send([{type:'text',text:L(c,`Walaikum assalam${cu?' '+cu.name.split(' ')[0]:''}! 👋 ${S.settings.brand} mein khush aamdeed.${back?' Pichli dafa wala order dobara mangwana hai?':' Kya mangwana pasand karenge?'}`,`Hi${cu?' '+cu.name.split(' ')[0]:''}! 👋 Welcome to ${S.settings.brand}.${back?' Want your usual again?':' What can I get you?'}`)+spIntro(c),buttons:[{id:'menu',t:'📋 Menu'},...(back?[{id:'reorder',t:L(c,'🔁 Same as last time','🔁 Same as last time')}]:[]),{id:'reco',t:'⭐ Best sellers'}]}])}
+ if(/^(hi|hello|hey|salam|slam|assalam|asalam|aoa|salaam|hy|helo)\b/.test(t)||t.length<3){const cu=S.customers[p];const back=cu&&cu.orders>0;return send([{type:'text',text:L(c,`Walaikum assalam${cu?' '+cu.name.split(' ')[0]:''}! 👋 ${S.settings.brand} mein khush aamdeed.${back?' Pichli dafa wala order dobara mangwana hai?':' Neeche menu se apni pasand select karein 😊'}`,`Hi${cu?' '+cu.name.split(' ')[0]:''}! 👋 Welcome to ${S.settings.brand}.${back?' Want your usual again?':' Pick anything from the menu below 😊'}`)+spIntro(c),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},...(back?[{id:'reorder',t:L(c,'🔁 Same as last time','🔁 Same as last time')}]:[]),{id:'reco',t:'⭐ Best sellers'}]}])}
  if(/\b(thanks|thank|shukriya|shukria|jazak)\b/.test(t))return send([{type:'text',text:L(c,'Aap ka shukriya! 🙏 Kuch aur chahiye to bata dein.','You’re welcome! 🙏 Anything else, just ask.')}]);
- send([{type:'text',text:L(c,'Maazrat, samajh nahi aaya 🙏 Item ka naam likh dein (jaise "1 wehshi burger garlic sauce") ya menu dekh lein.','Sorry, I didn’t get that 🙏 Type an item name (e.g. "1 wehshi burger with garlic sauce") or see the menu.'),buttons:[{id:'menu',t:'📋 Menu'},{id:'staff',t:'🙋 Talk to staff'}]}]);
+ send([{type:'text',text:L(c,'Maaf kijiye, main theek se samajh nahi paya 🙏 Menu se select kar lein ya item ka naam likh dein, main foran add kar doon ga.','Sorry, I didn’t quite catch that 🙏 Pick from the menu or type the item name and I’ll add it right away.'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]);
 }
 function onButtonSilent(p,b){const c=convo(p);const keep=c.msgs.length;onButton(p,{id:b.id,t:''});c.msgs.splice(keep,1);commit()}
 
@@ -75,7 +78,10 @@ Rules:
 - Wraps need size smol or large.
 - Answer questions (spice level, what's in an item, timings, delivery fee, order status) only from the data given.
 - When the customer is done adding, use action checkout; the app then asks order type, address, payment and confirmation with buttons. Use order_type or payment when the customer states them. Use place_order only if STAGE is confirm and the customer clearly agrees.
-- Feedback or suggestions about food or service: thank them and use action feedback. Angry customer, complaint, or asks for a human: also use handover.
+- Greeting, "help", or small talk (e.g. "how are you"): answer warmly in one line like a waiter, then invite them to pick from the menu list and use action show_menu (it adds a "View menu" button). Never ask "do you want to see the menu?".
+- Rude or upset message: stay calm and polite, say sorry, and ask how you can help. Do not transfer for rudeness alone.
+- Complaint about an order, or the customer asks for a manager, staff or a human: in reply, politely ask whether they would like to talk to the manager, and use action offer_handover. Never transfer without asking; the customer confirms with a button.
+- Feedback or suggestions about food or service: thank them and use action feedback.
 Respond with ONLY a JSON object: {"reply":"...","actions":[...],"buttons":["max 3 short labels, optional"]}
 Actions:
 {"type":"show_menu"} send the menu picture and list
@@ -85,8 +91,8 @@ Actions:
 {"type":"checkout"}
 {"type":"order_type","value":"delivery|takeaway|dinein","address":"...","table":"..."}
 {"type":"payment","value":"wallet|card|cash"}
-{"type":"place_order"}  {"type":"reorder"}  {"type":"feedback","text":"..."}  {"type":"handover","reason":"..."}`;
-function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-10).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,400)}))}
+{"type":"place_order"}  {"type":"reorder"}  {"type":"feedback","text":"..."}  {"type":"offer_handover","reason":"..."}`;
+function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-8).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,350)}))}
 function parseJSON(s){if(!s)throw new Error('empty reply');if(typeof s==='object')return s;try{return JSON.parse(s)}catch(e){const m=String(s).match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('reply was not JSON')}}
 function buildMsgs(p){const msgs=[{role:'system',content:SYS()+ctxFor(p)},...history(p)];if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'(continue)'});return msgs}
 let serverOK=null;
@@ -133,7 +139,7 @@ function applyActions(p,acts){
   else if(ty==='place_order'){if(c.stage==='confirm')follow.push(...placeOrder(p));else ck=true}
   else if(ty==='reorder'&&S.lastOrderOf[p]){c.cart=JSON.parse(JSON.stringify(S.lastOrderOf[p])).map(l=>({...l,id:uid()}));changed=true}
   else if(ty==='feedback'&&a.text){S.feedback.push({phone:p,n:0,text:String(a.text).slice(0,300),t:Date.now()});badge.owner++}
-  else if(ty==='handover'){c.paused=true;c.handover=a.reason||'Asked for staff';badge.owner++;toast('Chat handed to staff')}
+  else if(ty==='handover'||ty==='offer_handover'){c.offerHO=a.reason||'Customer asked for the manager';c._offer=true}
  }catch(e){}}
  if(added.length){const f=addedFollowups(p,added);f.shift();follow.push(...f)}
  else if(changed&&!ck)follow.push(Object.assign(cartCard(c),{buttons:[{id:'more',t:'➕ Add more'},{id:'checkout',t:'✅ Checkout'}]}));
@@ -147,6 +153,7 @@ function awaitingProof(p){return S.orders.filter(o=>o.phone===p&&o.pay==='wallet
 // Handles predictable replies with templates, so the AI (and Groq quota) is only used for real questions.
 function quick(p,text){
  const c=convo(p),t=norm(text),send=list=>list.forEach(m=>botSay(p,m,350));
+ if(c.offerHO){const yes=/^(haan|han|ha|yes|yep|ok|okay|ji|jee|g|sure|zaroor|please|plz|connect|kar do|kardo|haan ji|ji haan)( .*)?$/.test(t)&&!/\b(nahi|nhi|no)\b/.test(t),no=/^(nahi|nhi|no|nope|na|rehne do|nahi shukriya|no thanks|no thank you)( .*)?$/.test(t);if(yes||no){onButtonSilent(p,{id:yes?'staffyes':'staffno'});return true}c.offerHO=''}
  if(c.stage==='feedback'){c.stage='browse';if(!/^(skip|no|nahi|nhi|nothing|kuch nahi|bas|no thanks)$/.test(t)){const f=S.feedback.filter(x=>x.id===c.fbOrder&&x.phone===p).pop();if(f)f.text=text.trim().slice(0,300);else S.feedback.push({id:c.fbOrder,phone:p,n:0,text:text.trim().slice(0,300),t:Date.now()});badge.owner++}commit();
   send([{type:'text',text:L(c,'Bohat shukriya! 🙏 Aap ki baat team tak pohancha di hai. Phir milenge!','Thank you so much! 🙏 I’ve passed it on to the team. See you soon!')}]);return true}
  if(parseItems(t).length)return false;
