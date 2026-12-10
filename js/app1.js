@@ -1,3 +1,4 @@
+const SCREEN=document.documentElement.dataset.screen||'all';
 /* ================= DATA ================= */
 const CATS=[{id:'wraps',n:'Wraps'},{id:'burgers',n:'Burgers'},{id:'nobun',n:'No Bun Intended'},{id:'wings',n:'Wings'},{id:'nuggets',n:'Nuggets'},{id:'meals',n:'Meals'},{id:'drinks',n:'Drinks'}];
 const BASE_ITEMS=[
@@ -22,7 +23,7 @@ const SAUCES=[{id:'jalapeno',n:'Jalapeño',h:1,d:'tangy, with a fresh jalapeño 
 const ADDONS=[{id:'jal',n:'Jalapeños',p:70},{id:'shrooms',n:'Shrooms',p:70},{id:'pickles',n:'Pickles',p:70},{id:'cheese',n:'Cheese',p:70},{id:'corn',n:'Sweet corn',p:70},{id:'patty',n:'Double patty',p:600},{id:'dip',n:'Sauce dip',p:200}];
 const SEASON=[{id:'plain',n:'Plain fries',p:0},{id:'walayti',n:'Walayti seasoning',p:10},{id:'desi',n:'Desi seasoning',p:10}];
 const MEAL_P=350,UP_P=50;
-const KEY='ordaJJ.v2';
+const KEY='ordaJJ.v3';
 const ME=Math.random().toString(36).slice(2);
 const INFO={hours:'12 pm – 2 am daily',loc:'DHA Phase 6, Lahore'};
 

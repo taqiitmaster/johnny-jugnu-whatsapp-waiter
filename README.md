@@ -6,32 +6,35 @@ custom orders (sauces, add-ons, meals), checks out, and keeps the customer updat
 This repo is a **sales demo**, set up with the Johnny & Jugnu menu as an example. It is an
 unofficial concept demo: not affiliated with Johnny & Jugnu, and no real orders or payments happen.
 
-## What's inside
+## Screens
 
-- **WhatsApp screen** – customer chat with the AI waiter, menu picture, sauce/add-on picker, checkout.
-- **Kitchen screen** – live order board with sound: Accept → Ready → Rider left → Delivered.
-- **Owner dashboard** – sales today/month/year, best sellers, busiest hours, all orders,
-  chats with "take over", customers, menu editor (prices, sold out), settings.
+| Address | Screen | Password |
+|---|---|---|
+| `/` | Start page with links to all screens | none |
+| `/chat` | Customer WhatsApp (chat with the AI waiter) | none |
+| `/kitchen` | Kitchen screen (live orders, payment check) | `KITCHEN_PASSWORD` |
+| `/owner` | Owner panel (sales, orders, chats, customers, menu, settings) | `OWNER_PASSWORD` |
 
-All three run in one page (`index.html`, with the code in `js/`). On a laptop, the phone sits on the left and
-Kitchen/Owner on the right. On a phone, use the bottom tabs.
+Open each screen in its own tab or window on the same computer: they update each other live.
+Live orders and chats are saved in that browser, so screens on different devices do not share orders yet.
 
 ## Deploy on Vercel
 
-1. Push this folder to GitHub.
-2. On vercel.com: **Add New → Project → Import** this repo. No build settings needed.
-3. Before deploying, open **Environment Variables** and add:
-   - `GROQ_API_KEY` = your key from console.groq.com
+1. On vercel.com: **Add New → Project → Import** this repo. No build settings needed.
+2. Open **Environment Variables** and add:
+   - `GROQ_API_KEY` = your key from console.groq.com (the AI waiter)
+   - `KITCHEN_PASSWORD` = password for the Kitchen screen
+   - `OWNER_PASSWORD` = password for the Owner panel
    - `GROQ_MODEL` (optional) = `openai/gpt-oss-120b` (default) or `openai/gpt-oss-20b`
-4. Click **Deploy**. Changing variables later needs a **Redeploy**.
+3. Click **Deploy**. After changing a variable later, open **Deployments → ⋯ → Redeploy**.
 
-The key stays on the server (`api/chat.js`); the page never sees it.
+If you skip the passwords, the defaults are `kitchen123` and `owner123`; change them before showing anyone.
+The Groq key and passwords stay on the server (`api/chat.js`, `api/login.js`); the pages never see them.
 
 ## How the bot's brain works
 
-1. **Groq on the server** (when `GROQ_API_KEY` is set) – default on Vercel.
-2. **Groq key typed in Settings** – fallback, stored only in that browser.
-3. **Offline brain** – built-in rules, so the demo never freezes if the AI is slow,
+1. **Groq on the server** (when `GROQ_API_KEY` is set).
+2. **Offline brain** – built-in rules, so the demo never freezes if the AI is slow,
    rate-limited (free plan ≈ 8,000 tokens/minute) or offline.
 
 ## Demo tips

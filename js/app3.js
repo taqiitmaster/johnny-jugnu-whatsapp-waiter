@@ -90,7 +90,7 @@ function openCart(){const c=convo(S.active);
  sh.innerHTML=`<div class="shh"><b>Edit your order</b><button type="button" data-x aria-label="Close">✕</button></div><div class="shb">${c.cart.length?c.cart.map(l=>{const lb=lineLabel(l);return`<div class="opt" style="cursor:default"><span class="nm">${esc(lb.s)}<small>${esc(lb.d)}</small></span><button type="button" class="btn ghost" style="min-height:36px;padding:5px 10px;color:#111" data-ed="${l.id}">Edit</button><button type="button" class="btn ghost" style="min-height:36px;padding:5px 10px;color:#c0392b" data-rm="${l.id}">Remove</button></div>`}).join(''):'<p class="hint">Cart is empty.</p>'}</div><div class="shf"><button type="button" data-cartdone>Done</button></div>`;sheet.classList.add('on')}
 
 /* ================= RENDER: CHAT ================= */
-let view=matchMedia('(max-width:999px)').matches?'chat':'kitchen';
+let view=SCREEN!=='all'?SCREEN:matchMedia('(max-width:999px)').matches?'chat':'kitchen';
 const badge={chat:0,kitchen:0,owner:0};
 const HINTS=[['Assalam o alaikum','Salam'],['Menu dikhao','Menu dikhao'],['2 wehshi burger, garlic aur atomic sauce, extra cheese','2 Wehshi + sauces'],['Balti kya hai?','Balti kya hai?'],['Large nugg wrap meal desi fries ke saath','Large wrap meal'],['Spicy kya hai?','Spicy kya hai?'],['Bas itna hi, delivery chahiye','Checkout + delivery'],['Mera order kahan hai?','Order kahan hai?'],['Can I get 2 crispy wings? Which sauce is best?','English order'],['Staff se baat karni hai','Talk to staff']];
 function renderHints(){$('#hints').innerHTML=HINTS.map(h=>`<button type="button" data-h="${esc(h[0])}">${esc(h[1])}</button>`).join('');$('#hints').classList.toggle('off',!S.settings.hints);$('#hintTog').checked=!!S.settings.hints}
@@ -138,7 +138,7 @@ let soundOn=true,actx=null;
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
 document.addEventListener('pointerdown',unlockAudio,{once:true});
 function beep(){if(!soundOn||!actx)return;try{[0,.18,.36].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;o.type='sine';g.gain.setValueAtTime(.0001,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d+.16);o.connect(g).connect(actx.destination);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.18)})}catch(e){}}
-function newOrderAlert(){beep()}
+function newOrderAlert(){if(SCREEN==='all'||SCREEN==='kitchen')beep()}
 const typeChip=o=>o.type==='delivery'?'<span class="chip del">DELIVERY</span>':o.type==='takeaway'?'<span class="chip tak">TAKEAWAY</span>':`<span class="chip din">DINE-IN · T${esc(o.table)}</span>`;
 const payChip=o=>o.paid?'<span class="chip paid">PAID'+(o.pay==='wallet'?' ONLINE':'')+'</span>':o.pay==='cash'?'<span class="chip cod">CASH'+(o.type==='delivery'?' ON DELIVERY':'')+'</span>':o.pay==='card'?'<span class="chip cod">CARD'+(o.type==='delivery'?' ON DELIVERY':'')+'</span>':'<span class="chip ver">'+(o.proof?'CHECK PAYMENT':'WAITING FOR SCREENSHOT')+'</span>';
 function ticket(o){const age=Math.floor((Date.now()-o.t)/6e4),late=o.status!=='ready'&&o.status!=='out'&&age>=15;
