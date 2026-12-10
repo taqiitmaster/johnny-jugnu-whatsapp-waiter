@@ -1,0 +1,163 @@
+function findMentions(t){const occ=new Array(t.length).fill(false),out=[];const flat=[];for(const [id,al] of ALIAS)for(const a of al)flat.push([id,a]);flat.sort((x,y)=>y[1].length-x[1].length);
+ for(const [id,a] of flat){const re=new RegExp('\\b'+a.replace(/ /g,'\\s')+'s?\\b','g');let m;while((m=re.exec(t))){let free=true;for(let i=m.index;i<m.index+m[0].length;i++)if(occ[i]){free=false;break}if(!free)continue;for(let i=m.index;i<m.index+m[0].length;i++)occ[i]=true;out.push({id,s:m.index,e:m.index+m[0].length})}}
+ return out.sort((a,b)=>a.s-b.s)}
+function findIn(seg,tbl,max){const res=[];for(const [id,al] of tbl){for(const a of al){if(new RegExp('\\b'+a+'\\b').test(seg)){if(!res.includes(id))res.push(id);break}}}return max?res.slice(0,max):res}
+function parseItems(t){
+ const ms=findMentions(t),lines=[];
+ ms.forEach((m,i)=>{const it=item(m.id);const segEnd=i+1<ms.length?ms[i+1].s:t.length;let seg=t.slice(m.e,segEnd);if(ms.length===1)seg=t.slice(0,m.s)+' '+t.slice(m.e);
+  const before=t.slice(Math.max(0,m.s-12),m.s).trim().split(' ');const w=before[before.length-1];let q=1;if(/^\d+x?$/.test(w))q=parseInt(w);else if(NUM[w])q=NUM[w];
+  const l={id:uid(),item:m.id,qty:Math.min(q,20),sauces:[],addons:[]};
+  if(it.sauces){let sseg=seg.replace(/extra jalapeno|jalapenos|extra mushroom|mushrooms|shrooms/g,' ');l.sauces=findIn(sseg,SAL,it.sauces)}
+  if(it.addons)l.addons=findIn(seg.replace(/jalapeno sauce|mushroom sauce/g,' '),AAL);
+  if(it.sizes){if(/\b(large|bara|bada|big|lrg)\b/.test(seg))l.size='large';else if(/\b(smol|small|chota|chhota|regular)\b/.test(seg))l.size='smol';else{l.size='smol';l.sizeGuess=true}}
+  if(it.meal&&/\b(meal|combo|fries)\b/.test(seg)){l.meal=true;l.season=/desi/.test(seg)?'desi':/walayti|wilayati|vilayati/.test(seg)?'walayti':'plain';l.upsize=/upsize|large drink|bara drink/.test(seg);l.drink=/sprite/.test(seg)?'sprite':'coke'}
+  if(it.variants)l.variant=/rami/.test(seg)?'Rami sauce':'Plain';
+  lines.push(l)});
+ return lines}
+function offline(p,text){
+ const c=convo(p),t=norm(text),send=list=>list.forEach(m=>botSay(p,m));
+ const ms=parseItems(t);
+ if(c.stage==='address'&&!ms.length&&t.length>3&&!/\?|kya|kitna|what|how/.test(t)){c.address=text.trim();commit();return send(advanceCheckout(p))}
+ if(c.stage==='table'&&!ms.length){const n=(t.match(/\d+/)||[t])[0];c.table=n;commit();return send(advanceCheckout(p))}
+ if(/\b(staff|human|insaan|manager|complain|complaint|shikayat|call me|banda|person)\b/.test(t))return handover(p,'Customer asked for a person');
+ if(ms.length&&/\?|kya hai|kya hota|kya hain|what is|whats|what s|batao|bataen|tell me about|how many|kitne|kitni|kaisa|kaisi|spicy hai|tez hai/.test(t)&&!/\b(chahiye|chaiye|de do|dedo|bhej|order|add|want|i ll have|lagado|laga do|daal|dal do)\b/.test(t)&&!/\b\d+\b/.test(t)){
+  const ids=[...new Set(ms.map(l=>l.item))];return send([{type:'text',text:ids.map(id=>{const it=item(id);return `*${it.name}* – ${it.sizes?'Smol '+rs(it.sizes.smol)+' / Large '+rs(it.sizes.large):rs(it.price)}\n${it.desc||''}${it.sauces?L(c,`\nIs ke saath ${it.sauces} sauce${it.sauces>1?'s':''} free.`,`\nComes with ${it.sauces} free sauce${it.sauces>1?'s':''}.`):''}`}).join('\n\n'),buttons:ids.slice(0,3).map(id=>({id:'item:'+id,t:'➕ '+item(id).name.slice(0,18)}))}])}
+ if(ms.length){
+  const bad=ms.filter(l=>!avail(item(l.item)));const good=ms.filter(l=>avail(item(l.item)));
+  good.forEach(l=>c.cart.push(l));if(c.stage!=='browse'&&good.length){c.stage='browse';c.pay=null}commit();
+  if(bad.length)send([{type:'text',text:L(c,`Maazrat, ${bad.map(l=>item(l.item).name).join(', ')} abhi khatam hai 😕`,`Sorry, ${bad.map(l=>item(l.item).name).join(', ')} is sold out right now 😕`)}]);
+  if(good.length)send(addedFollowups(p,good));return}
+ if(/\b(burger|burgers)\b/.test(t)&&!/\b(pro max|promax)\b/.test(t))return send([{type:'text',text:L(c,'Burgers mein 2 options hain, dono Rs 890:\n• *Fillet* – crispy fillet\n• *Wehshi* – extra crunchy\nKonsa?','We have two burgers, both Rs 890:\n• *Fillet* – crispy fillet\n• *Wehshi* – extra crunchy\nWhich one?'),buttons:[{id:'item:fillet',t:'Fillet Burger'},{id:'item:wehshi',t:'Wehshi Burger'}]}]);
+ if(/\bwraps?\b/.test(t))return send([{type:'text',text:L(c,'Wraps: *Tortilla* ya *Nugg* – Smol Rs 790 / Large Rs 1,100. Konsa?','Wraps: *Tortilla* or *Nugg* – Smol Rs 790 / Large Rs 1,100. Which one?'),buttons:[{id:'item:tortilla',t:'Tortilla Wrap'},{id:'item:nuggwrap',t:'Nugg Wrap'}]}]);
+ if(/\bwings?\b/.test(t))return send([{type:'text',text:L(c,'Wings (8 pcs): *Crispy* Rs 780 (+1 sauce), *Gochu*, *Rami*, *Tanji* – Rs 810. Konsi?','Wings (8 pcs): *Crispy* Rs 780 (+1 sauce), *Gochu*, *Rami*, *Tanji* – Rs 810. Which?'),buttons:[{id:'item:crispywings',t:'Crispy Wings'},{id:'item:gochu',t:'Gochu Wings'},{id:'list',t:'See all'}]}]);
+ if(/\b(pro max|promax|no bun|bina bun)\b/.test(t))return send([{type:'text',text:L(c,'No Bun Intended 🔥 Pro Max (Rs 1,400): fillets hi bun ka kaam karti hain. Konsa?','No Bun Intended 🔥 Pro Max (Rs 1,400): the fillets are the bun. Which one?'),buttons:[{id:'item:filletmax',t:'Fillet Pro Max'},{id:'item:wehshimax',t:'Wehshi Pro Max'}]}]);
+ if(/\b(spicy|teekha|tikha|tez|hot|mirch)\b/.test(t))return send([{type:'text',text:L(c,'Teekha pasand hai? 🌶 *Atomic* sauce sab se tez hai (green chili 🌶🌶🌶). Chipotle 🌶🌶 medium hai, Jalapeño 🌶 halka. Combo try karein: Wehshi + Atomic + Jalapeño 🔥','Like it hot? 🌶 *Atomic* is our hottest sauce (green chili 🌶🌶🌶). Chipotle 🌶🌶 is medium, Jalapeño 🌶 mild. Try: Wehshi + Atomic + Jalapeño 🔥'),buttons:[{id:'item:wehshi',t:'➕ Wehshi Burger'},{id:'item:crispywings',t:'➕ Crispy Wings'}]}]);
+ if(/\b(menu|list|kya kya|kya hai|what do you have|dikhao|card|options|items)\b/.test(t))return send(menuMsgs(p));
+ if(/\b(remove|hatao|hata do|nikal|delete|cancel item|minus)\b/.test(t)){if(c.cart.length){const l=c.cart.pop();commit();return send([{type:'text',text:L(c,`Hata diya: ${lineLabel(l,true)}`,`Removed: ${lineLabel(l,true)}`)},Object.assign(cartCard(c),{buttons:[{id:'more',t:'➕ Add more'},{id:'checkout',t:'✅ Checkout'}]})])}}
+ if(/\b(recommend|best|famous|popular|suggest|kya acha|kya mangwaun|special)\b/.test(t))return onButtonSilent(p,{id:'reco'});
+ if(/\b(where|kahan|kidhar|status|kitna time|kitni dair|how long|kab tak|kab aayega|late|der)\b/.test(t)){const o=S.orders.filter(x=>x.phone===p).pop();if(o&&o.status!=='done'&&o.status!=='cancelled'){const st={new:L(c,'kitchen ne receive kar liya hai','the kitchen has received it'),preparing:L(c,'ban raha hai 👨‍🍳','being prepared 👨‍🍳'),ready:L(c,'tayyar hai ✅','ready ✅'),out:L(c,'rider raste mein hai 🛵','on the way with the rider 🛵')}[o.status];return send([{type:'text',text:L(c,`Order *#${o.id}* ${st}. Andazan waqt ${ETA[o.type]} (order ${hm(o.t)} pe hua tha).`,`Order *#${o.id}* is ${st}. Estimated ${ETA[o.type]} from ${hm(o.t)}.`)}])}return send([{type:'text',text:L(c,`Delivery mein ${ETA.delivery} lagte hain, takeaway ${ETA.takeaway}. Abhi aap ka koi active order nahi.`,`Delivery takes ${ETA.delivery}, takeaway ${ETA.takeaway}. You don’t have an active order right now.`)}])}
+ if(/\b(timing|timings|open|band|close|hours|location|address kya|kahan ho|branch)\b/.test(t))return send([{type:'text',text:L(c,`🕛 Hum ${INFO.hours} khule hain.\n📍 ${INFO.loc}\n🛵 Delivery fee ${rs(S.settings.fee)}, ${rs(S.settings.freeAbove)} se upar free.`,`🕛 We’re open ${INFO.hours}.\n📍 ${INFO.loc}\n🛵 Delivery fee ${rs(S.settings.fee)}, free above ${rs(S.settings.freeAbove)}.`)}]);
+ if(/\b(delivery fee|delivery charges|charges)\b/.test(t))return send([{type:'text',text:L(c,`Delivery fee ${rs(S.settings.fee)} hai, ${rs(S.settings.freeAbove)} se upar free 🛵`,`Delivery is ${rs(S.settings.fee)}, free above ${rs(S.settings.freeAbove)} 🛵`)}]);
+ if(/\b(same|pichla|pichli|last time|reorder|dobara)\b/.test(t)&&S.lastOrderOf[p])return onButtonSilent(p,{id:'reorder'});
+ if(/\b(meal|fries|combo)\b/.test(t)&&c.cart.length)return onButtonSilent(p,{id:'meal'});
+ if(/\b(deliver|delivery|ghar|home)\b/.test(t)&&c.cart.length){c.orderType='delivery';commit();return send(advanceCheckout(p))}
+ if(/\b(takeaway|take away|pickup|pick up|khud|aa kar|le jaun)\b/.test(t)&&c.cart.length){c.orderType='takeaway';commit();return send(advanceCheckout(p))}
+ if(/\b(dine|dine in|table|yahin|yahan baith)\b/.test(t)&&c.cart.length){c.orderType='dinein';commit();return send(advanceCheckout(p))}
+ if(/\b(jazz|jazzcash|easypaisa|easy paisa|online|wallet|transfer|raast)\b/.test(t)&&c.cart.length){c.pay='wallet';commit();return send(advanceCheckout(p))}
+ if(/\bcard\b/.test(t)&&c.cart.length){c.pay='card';commit();return send(advanceCheckout(p))}
+ if(/\b(cash|naqad|cod)\b/.test(t)&&c.cart.length){c.pay='cash';commit();return send(advanceCheckout(p))}
+ if(c.stage==='confirm'&&/\b(haan|han|ha|yes|yep|ok|okay|confirm|theek|thik|done|g|ji|jee|sure|kar do|kardo)\b/.test(t))return send(placeOrder(p));
+ if(/\b(bas|bus|checkout|thats all|that is all|done|order kar|place|itna hi|bill|finish|confirm)\b/.test(t)&&c.cart.length)return send(advanceCheckout(p));
+ if(/^(hi|hello|hey|salam|slam|assalam|asalam|aoa|salaam|hy|helo)\b/.test(t)||t.length<3){const cu=S.customers[p];const back=cu&&cu.orders>0;return send([{type:'text',text:L(c,`Walaikum assalam${cu?' '+cu.name.split(' ')[0]:''}! 👋 ${S.settings.brand} mein khush aamdeed.${back?' Pichli dafa wala order dobara mangwana hai?':' Kya mangwana pasand karenge?'}`,`Hi${cu?' '+cu.name.split(' ')[0]:''}! 👋 Welcome to ${S.settings.brand}.${back?' Want your usual again?':' What can I get you?'}`)+spIntro(c),buttons:[{id:'menu',t:'📋 Menu'},...(back?[{id:'reorder',t:L(c,'🔁 Same as last time','🔁 Same as last time')}]:[]),{id:'reco',t:'⭐ Best sellers'}]}])}
+ if(/\b(thanks|thank|shukriya|shukria|jazak)\b/.test(t))return send([{type:'text',text:L(c,'Aap ka shukriya! 🙏 Kuch aur chahiye to bata dein.','You’re welcome! 🙏 Anything else, just ask.')}]);
+ send([{type:'text',text:L(c,'Maazrat, samajh nahi aaya 🙏 Item ka naam likh dein (jaise "1 wehshi burger garlic sauce") ya menu dekh lein.','Sorry, I didn’t get that 🙏 Type an item name (e.g. "1 wehshi burger with garlic sauce") or see the menu.'),buttons:[{id:'menu',t:'📋 Menu'},{id:'staff',t:'🙋 Talk to staff'}]}]);
+}
+function onButtonSilent(p,b){const c=convo(p);const keep=c.msgs.length;onButton(p,{id:b.id,t:''});c.msgs.splice(keep,1);commit()}
+
+/* ================= AI BRAINS ================= */
+let sampleNS=null,lastBrain='',lastErr='';
+function menuForAI(){return S.items.map(i=>`${i.id}|${i.name}|${i.sizes?'smol '+base(i,'smol')+'/large '+base(i,'large'):base(i)}${offOf(i)?'|DEAL '+offOf(i)+'% off, was '+(i.sizes?rawBase(i,'smol')+'/'+rawBase(i,'large'):rawBase(i)):''}${i.isNew?'|NEW':''}${i.sauces?'|free sauces:'+i.sauces:''}${i.addons?'|addons':''}${i.meal?'|meal':''}${i.variants?'|variant:'+i.variants.join('/'):''}${avail(i)?'':'|SOLD OUT'}`).join('\n')}
+function ctxFor(p){const c=convo(p),cu=S.customers[p]||{},o=S.orders.filter(x=>x.phone===p).pop();const T=totals(c);
+ return `\n\nMENU (id|name|price Rs|options):\n${menuForAI()}\nSAUCES (free picks): ${SAUCES.map(s=>s.id+'('+s.d+(s.h?', heat '+s.h:'')+')').join(', ')}\nADDONS (Rs): ${ADDONS.map(a=>a.id+'='+a.n+' '+a.p).join(', ')}\nMEAL: +Rs 350 fries & drink (coke/sprite); fries season plain/walayti/desi (+10); upsize +50.\nINFO: open ${INFO.hours}; location ${INFO.loc}; delivery fee Rs ${S.settings.fee}, free above Rs ${S.settings.freeAbove}; ETA delivery ${ETA.delivery}, takeaway ${ETA.takeaway}. Own riders. Prices include tax. ${S.settings.online?'Paying online (JazzCash/Easypaisa/card) costs less than cash (8% vs 16% tax); the app shows the amounts.':''}\nCUSTOMER: ${cu.name||'unknown'}; past orders ${cu.orders||0}${S.lastOrderOf[p]?'; last order: '+S.lastOrderOf[p].map(l=>lineLabel(l,true)).join(', '):''}\nCART: ${c.cart.length?c.cart.map((l,i)=>(i+1)+') '+lineLabel(l,true)+(l.sauces?.length?' sauces '+l.sauces.join('+'):'')+(l.addons?.length?' addons '+l.addons.join('+'):'')+(l.meal?' meal':'')).join('; ')+' | subtotal Rs '+T.sub:'empty'}\nSTAGE: ${c.stage}; order type ${c.orderType||'-'}; address ${c.address||'-'}; table ${c.table||'-'}; payment ${c.pay||'-'}\nSPECIALS ALREADY MENTIONED: ${c.spShown?'yes':'no'}\nLATEST ORDER: ${o?o.id+' status '+o.status+(o.pay==='wallet'&&!o.paid?(o.proof?' (payment screenshot received, kitchen checking)':' (waiting for payment screenshot)'):'')+' placed '+hm(o.t):'none'}`}
+const SYS=()=>`You are the waiter for ${S.settings.brand} (burgers, wings, wraps, Lahore), chatting with a customer on WhatsApp. Talk exactly like a warm, smart Pakistani restaurant waiter: friendly, respectful, quick. Never sound like a robot or a form.
+Style:
+- Mirror the customer: Roman Urdu if they write Roman Urdu, Urdu script if they use it, else English. Short and natural: 1-3 lines, under 50 words. WhatsApp *bold* allowed, max 2 emojis.
+- Use the customer's first name when known. Use "sir" or "ma'am" only when the name makes it clear; otherwise "aap"/"you".
+- After adding something, confirm warmly and ask a natural follow-up, varying the words, e.g. "Aur kuch, sir?", "Saath mein kuch peene ko?", "Kuch aur add karun?", "Anything else?".
+- If SPECIALS ALREADY MENTIONED is no, mention the NEW items and DEAL discounts once, at a natural moment (greeting, a recommendation question, or before checkout). State a deal exactly as given.
+- At most one gentle upsell per order: make it a meal (+Rs 350 fries & drink), a drink, or a dip.
+- Returning customer: offer their last order.
+- For online payment, remind them to send the payment screenshot in this chat; the kitchen confirms it.
+Rules:
+- Only sell items in MENU; never invent items, deals or discounts. SOLD OUT items cannot be added; suggest an alternative.
+- Never calculate totals or tax yourself; the app shows the cart and amounts after your reply.
+- Burgers, wraps and no-bun items include up to 2 free sauces; crispy wings 1; Balti 5. If the customer did not name sauces, add the item and ask which sauces.
+- Wraps need size smol or large.
+- Answer questions (spice level, what's in an item, timings, delivery fee, order status) only from the data given.
+- When the customer is done adding, use action checkout; the app then asks order type, address, payment and confirmation with buttons. Use order_type or payment when the customer states them. Use place_order only if STAGE is confirm and the customer clearly agrees.
+- Feedback or suggestions about food or service: thank them and use action feedback. Angry customer, complaint, or asks for a human: also use handover.
+Respond with ONLY a JSON object: {"reply":"...","actions":[...],"buttons":["max 3 short labels, optional"]}
+Actions:
+{"type":"show_menu"} send the menu picture and list
+{"type":"add","item":"<id>","qty":1,"size":"smol|large","sauces":["<sauce id>"],"addons":["<addon id>"],"meal":true,"season":"plain|walayti|desi","drink":"coke|sprite","upsize":false,"variant":"Plain|Rami sauce","note":"..."}
+{"type":"update","line":1, ...same fields to change}
+{"type":"remove","line":1}  {"type":"clear"}
+{"type":"checkout"}
+{"type":"order_type","value":"delivery|takeaway|dinein","address":"...","table":"..."}
+{"type":"payment","value":"wallet|card|cash"}
+{"type":"place_order"}  {"type":"reorder"}  {"type":"feedback","text":"..."}  {"type":"handover","reason":"..."}`;
+function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-10).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,400)}))}
+function parseJSON(s){if(!s)throw new Error('empty reply');if(typeof s==='object')return s;try{return JSON.parse(s)}catch(e){const m=String(s).match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('reply was not JSON')}}
+function buildMsgs(p){const msgs=[{role:'system',content:SYS()+ctxFor(p)},...history(p)];if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'(continue)'});return msgs}
+let serverOK=null;
+async function serverBrain(p){
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);
+ try{const r=await fetch('/api/chat',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:buildMsgs(p)})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('Server '+r.status+': '+(j.error||'').slice(0,160));return parseJSON(j.content)}finally{clearTimeout(to)}}
+async function groq(p){
+ const model=S.settings.groqModel||'openai/gpt-oss-120b';
+ const msgs=buildMsgs(p);
+ const body={model,messages:msgs,temperature:.3,max_tokens:700,response_format:{type:'json_object'}};
+ if(/gpt-oss/.test(model))body.reasoning_effort='low';
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);
+ try{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.settings.groqKey},body:JSON.stringify(body)});
+  if(r.status===400&&body.response_format){delete body.response_format;const r2=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.settings.groqKey},body:JSON.stringify(body)});if(r2.ok){const j2=await r2.json();return parseJSON(j2.choices?.[0]?.message?.content)}}
+  if(!r.ok){const tx=await r.text();throw new Error('Groq '+r.status+(r.status===429?' (free limit reached, wait a minute)':'')+': '+tx.slice(0,140))}
+  const j=await r.json();return parseJSON(j.choices?.[0]?.message?.content)}finally{clearTimeout(to)}}
+async function claudeBrain(p){
+ const h=history(p).map(m=>(m.role==='user'?'Customer: ':'You: ')+m.content).join('\n');
+ const input=SYS()+ctxFor(p)+'\n\nCONVERSATION SO FAR:\n'+h+'\n\nReturn the JSON object only.';
+ if(typeof sampleNS.json==='function')return parseJSON(await sampleNS.json(input,{modelTier:'quick',cache:false}));
+ const r=await sampleNS(input,{modelTier:'quick',cache:false});return parseJSON(r.text)}
+function applyActions(p,acts){
+ const c=convo(p),follow=[];let added=[],ck=false,changed=false;
+ for(const a of (Array.isArray(acts)?acts:[])){try{
+  const ty=a.type;
+  if(ty==='show_menu')follow.push(...menuMsgs(p));
+  else if(ty==='add'||ty==='update'){
+   let l;if(ty==='update'){l=c.cart[(a.line|0)-1];if(!l)continue}else{const it=item(a.item);if(!it){continue}if(!avail(it)){follow.push({type:'text',text:L(c,it.name+' abhi khatam hai 😕',it.name+' is sold out right now 😕')});continue}l={id:uid(),item:it.id,qty:1,sauces:[],addons:[]}}
+   const it=item(l.item);
+   if(a.qty)l.qty=Math.max(1,Math.min(20,a.qty|0));
+   if(it.sizes&&(a.size==='large'||a.size==='smol')){l.size=a.size;delete l.sizeGuess}else if(it.sizes&&!l.size){l.size='smol';l.sizeGuess=true}
+   if(Array.isArray(a.sauces)&&it.sauces)l.sauces=a.sauces.filter(x=>SAUCES.some(s=>s.id===x)).slice(0,it.sauces);
+   if(Array.isArray(a.addons)&&it.addons)l.addons=a.addons.filter(x=>ADDONS.some(s=>s.id===x));
+   if(a.meal!==undefined&&it.meal){l.meal=!!a.meal;l.season=a.season||l.season||'plain';l.drink=a.drink||l.drink||'coke';l.upsize=!!a.upsize}
+   if(a.variant&&it.variants)l.variant=it.variants.includes(a.variant)?a.variant:it.variants[0];else if(it.variants&&!l.variant)l.variant=it.variants[0];
+   if(a.note)l.note=String(a.note).slice(0,80);
+   if(ty==='add'){c.cart.push(l);added.push(l)}changed=true;if(c.stage!=='browse'){c.stage='browse';c.pay=null}}
+  else if(ty==='remove'){c.cart.splice((a.line|0)-1,1);changed=true}
+  else if(ty==='clear'){c.cart=[];changed=true}
+  else if(ty==='checkout')ck=true;
+  else if(ty==='order_type'){if(['delivery','takeaway','dinein'].includes(a.value))c.orderType=a.value;if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
+  else if(ty==='payment'){if(['wallet','card','cash'].includes(a.value))c.pay=a.value;ck=true}
+  else if(ty==='place_order'){if(c.stage==='confirm')follow.push(...placeOrder(p));else ck=true}
+  else if(ty==='reorder'&&S.lastOrderOf[p]){c.cart=JSON.parse(JSON.stringify(S.lastOrderOf[p])).map(l=>({...l,id:uid()}));changed=true}
+  else if(ty==='feedback'&&a.text){S.feedback.push({phone:p,n:0,text:String(a.text).slice(0,300),t:Date.now()});badge.owner++}
+  else if(ty==='handover'){c.paused=true;c.handover=a.reason||'Asked for staff';badge.owner++;toast('Chat handed to staff')}
+ }catch(e){}}
+ if(added.length){const f=addedFollowups(p,added);f.shift();follow.push(...f)}
+ else if(changed&&!ck)follow.push(Object.assign(cartCard(c),{buttons:[{id:'more',t:'➕ Add more'},{id:'checkout',t:'✅ Checkout'}]}));
+ if(ck)follow.push(...advanceCheckout(p));
+ return follow}
+function brainKind(){const b=S.settings.brain;if(b==='offline')return 'offline';if(b==='server')return serverOK?'server':'offline';if(b==='auto'&&serverOK)return 'server';if(b==='groq')return S.settings.groqKey?'groq':'offline';if(b==='claude')return sampleNS?'claude':'offline';if(S.settings.groqKey)return 'groq';if(sampleNS)return 'claude';return 'offline'}
+const brainLabel=k=>k==='server'?'Groq (server)':k==='groq'?'Groq · '+(S.settings.groqModel||'').split('/').pop():k==='claude'?'Claude':'Offline demo';
+let bq=Promise.resolve();
+function brain(p,text){bq=bq.then(()=>brainRun(p,text)).catch(()=>{});return bq}
+function awaitingProof(p){return S.orders.filter(o=>o.phone===p&&o.pay==='wallet'&&!o.paid&&!['cancelled','done'].includes(o.status)).pop()}
+// Handles predictable replies with templates, so the AI (and Groq quota) is only used for real questions.
+function quick(p,text){
+ const c=convo(p),t=norm(text),send=list=>list.forEach(m=>botSay(p,m,350));
+ if(c.stage==='feedback'){c.stage='browse';if(!/^(skip|no|nahi|nhi|nothing|kuch nahi|bas|no thanks)$/.test(t)){const f=S.feedback.filter(x=>x.id===c.fbOrder&&x.phone===p).pop();if(f)f.text=text.trim().slice(0,300);else S.feedback.push({id:c.fbOrder,phone:p,n:0,text:text.trim().slice(0,300),t:Date.now()});badge.owner++}commit();
+  send([{type:'text',text:L(c,'Bohat shukriya! 🙏 Aap ki baat team tak pohancha di hai. Phir milenge!','Thank you so much! 🙏 I’ve passed it on to the team. See you soon!')}]);return true}
+ if(parseItems(t).length)return false;
+ const words=t.split(' ').filter(Boolean).length,short=words<=6,asks=/\b(kya|kitna|kitne|kitni|what|how|kab|kahan|kaise|which|kon|kaun|why|kyun)\b/.test(t);
+ if(c.stage==='address'&&t.length>5&&!asks){c.address=text.trim().slice(0,140);commit();send(advanceCheckout(p));return true}
+ if(c.stage==='table'&&/^\D{0,12}\d{1,3}\D{0,6}$/.test(t)){c.table=t.match(/\d+/)[0];commit();send(advanceCheckout(p));return true}
+ if(c.stage==='type'&&short&&!asks){const v=/deliver|ghar|home/.test(t)?'delivery':/take ?away|pick ?up|khud/.test(t)?'takeaway':/dine|table|yahin|baith/.test(t)?'dinein':null;if(v){c.orderType=v;commit();send(advanceCheckout(p));return true}}
+ if(c.stage==='payment'&&short&&!asks){const v=/jazz|easy ?paisa|online|wallet|transfer|raast/.test(t)?'wallet':/\bcard\b/.test(t)?'card':/cash|naqad|cod/.test(t)?'cash':null;if(v){c.pay=v;commit();send(advanceCheckout(p));return true}}
+ if(c.stage==='confirm'&&short&&!asks&&/\b(haan|han|ha|yes|yep|ok|okay|confirm|theek|thik|done|ji|jee|sure|kar do|kardo|bilkul)\b/.test(t)&&!/\b(nahi|nhi|no|change|badal|ruko|wait)\b/.test(t)){send(placeOrder(p));return true}
+ const w=awaitingProof(p);
+ if(w&&!w.proof&&/\b(paid|pay|kar di|kar diya|bhej di|bhej diya|transfer|payment|send kar)\b/.test(t)&&!asks){send([{type:'text',text:L(c,'Shukriya! 🙏 Bas payment ka *screenshot* yahin bhej dein (📎 dabayein). Kitchen confirm karte hi order banna shuru ho jayega.','Thanks! 🙏 Just send the payment *screenshot* here (tap 📎). The kitchen starts as soon as it’s confirmed.'),buttons:[{id:'attach',t:L(c,'📎 Screenshot bhejein','📎 Send screenshot')}]}]);return true}
+ if(/^(menu|full menu|menu dikhao|menu dikha do|menu dikhayen|menu please|send menu|menu bhejo|menu bhej do|show menu|show me the menu|menu card)$/.test(t)){send(menuMsgs(p));return true}
+ if(words<=4&&/^(thanks|thank you|thank u|shukriya|shukria|thx|ty|jazakallah|jazak allah|ok thanks|okay thanks|ok shukriya)$/.test(t)){send([{type:'text',text:L(c,'Koi baat nahi! 😊 Aur kuch chahiye ho to bata dijiye ga.','You’re welcome! 😊 Just message if you need anything else.')}]);return true}
+ return false}

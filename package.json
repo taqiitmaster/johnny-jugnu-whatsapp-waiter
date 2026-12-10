@@ -1,0 +1,9 @@
+{
+  "name": "orda-ai-waiter-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Orda: AI waiter on WhatsApp. Concept demo with customer chat, kitchen screen and owner dashboard.",
+  "engines": {
+    "node": ">=18"
+  }
+}
