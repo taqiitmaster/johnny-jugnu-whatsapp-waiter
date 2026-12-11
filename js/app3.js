@@ -1,6 +1,10 @@
 async function brainRun(p,text){
  const c=convo(p);detectLang(c,text);await chain;
  if(quick(p,text))return;
+ // Each customer gets up to AI_LIMIT AI replies a day; after that the manager takes the chat.
+ const dk=dayKey(Date.now());if(!c.ai||c.ai.d!==dk)c.ai={d:dk,n:0};
+ if(c.ai.n>=AI_LIMIT){c.paused=true;c.offerHO='';c.handover='Reached '+AI_LIMIT+' AI messages today';badge.owner++;commit();botSay(p,{type:'text',text:L(c,'Aap ki behtar madad ke liye ab hamare manager isi chat mein aap se baat karenge 🙋 Bas thora intezar.','To help you better, our manager will continue this chat with you 🙋 Just a moment.')});await chain;return}
+ c.ai.n++;
  const order=[];if(serverOK!==false)order.push('server');if(S.settings.groqKey)order.push('groq');if(!order.length&&sampleNS)order.push('claude');
  let tries=0;
  for(const kind of order){if(tries++)await new Promise(r=>setTimeout(r,2500));
@@ -32,7 +36,7 @@ function drawMenu(){
  g.fillStyle='#fffdf7';g.fillRect(0,0,W,H);
  g.fillStyle=C;g.fillRect(0,0,W,250);g.fillStyle=Y;g.font='96px Anton, Impact, sans-serif';g.textAlign='center';g.fillText(S.settings.brand.toUpperCase(),W/2,140);
  g.font='600 30px Inter, sans-serif';g.fillStyle='#e9e6dc';g.fillText('WRAPS · BURGERS · WINGS · NUGGETS  —  ORDER ON WHATSAPP',W/2,200);
- const col=(x,y,cats)=>{for(const cid of cats){const its=S.items.filter(i=>i.cat===cid);if(!its.length)continue;g.textAlign='left';g.fillStyle=Y;g.fillRect(x,y-44,10,52);g.fillStyle=C;g.font='56px Anton, Impact, sans-serif';g.fillText(CATS.find(c=>c.id===cid).n.toUpperCase(),x+24,y);y+=22;
+ const col=(x,y,cats)=>{for(const cid of cats){const its=menuItems().filter(i=>i.cat===cid);if(!its.length)continue;g.textAlign='left';g.fillStyle=Y;g.fillRect(x,y-44,10,52);g.fillStyle=C;g.font='56px Anton, Impact, sans-serif';g.fillText(CATS.find(c=>c.id===cid).n.toUpperCase(),x+24,y);y+=22;
   for(const it of its){y+=44;g.font='600 31px Inter, sans-serif';g.fillStyle=avail(it)?C:'#a8a59c';g.textAlign='left';g.fillText(it.name+(avail(it)?'':'  (sold out)'),x,y);if(it.isNew&&avail(it)){const w=g.measureText(it.name).width;g.fillStyle=Y;g.fillRect(x+w+10,y-25,64,30);g.fillStyle=C;g.font='800 19px Inter, sans-serif';g.fillText('NEW',x+w+20,y-3)}g.textAlign='right';g.font='700 29px Inter, sans-serif';g.fillStyle=!avail(it)?'#a8a59c':offOf(it)?'#b3261e':C;g.fillText((offOf(it)?offOf(it)+'% OFF  ':'')+(it.sizes?base(it,'smol')+' / '+base(it,'large'):String(base(it))),x+470,y);
    if(it.desc){y+=28;g.textAlign='left';g.font='24px Inter, sans-serif';g.fillStyle='#6a6862';g.fillText(it.desc.length>40?it.desc.slice(0,39)+'…':it.desc,x,y)}}
   y+=60}return y};
@@ -50,7 +54,7 @@ const sheet=$('#sheet'),sh=$('#sh');
 function closeSheet(){sheet.classList.remove('on')}
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
 function openList(){
- sh.innerHTML=`<div class="shh"><b>Menu</b><button type="button" data-x aria-label="Close">✕</button></div><div class="shb">${CATS.map(cat=>{const its=S.items.filter(i=>i.cat===cat.id);return its.length?`<div class="sec">${esc(cat.n)}</div>`+its.map(i=>`<div class="opt${avail(i)?'':' dis'}" data-item="${esc(i.id)}" role="button" tabindex="0"><span class="nm">${esc(i.name)}<small>${esc(i.desc||'')}${avail(i)?'':' · sold out'}</small></span><span class="pr">${i.isNew?'✨ NEW · ':''}${offOf(i)?offOf(i)+'% off · ':''}${i.sizes?rs(base(i,'smol'))+'+':rs(base(i))}</span></div>`).join(''):''}).join('')}</div>`;
+ sh.innerHTML=`<div class="shh"><b>Menu</b><button type="button" data-x aria-label="Close">✕</button></div><div class="shb">${CATS.map(cat=>{const its=menuItems().filter(i=>i.cat===cat.id);return its.length?`<div class="sec">${esc(cat.n)}</div>`+its.map(i=>`<div class="opt${avail(i)?'':' dis'}" data-item="${esc(i.id)}" role="button" tabindex="0"><span class="nm">${esc(i.name)}<small>${esc(i.desc||'')}${avail(i)?'':' · sold out'}</small></span><span class="pr">${i.isNew?'✨ NEW · ':''}${offOf(i)?offOf(i)+'% off · ':''}${i.sizes?rs(base(i,'smol'))+'+':rs(base(i))}</span></div>`).join(''):''}).join('')}</div>`;
  sheet.classList.add('on')}
 let F=null;
 function openFlow(itemId,lineId){
@@ -111,8 +115,8 @@ function bubble(m,p){
  return `<div class="row ${cls}"><div class="bub${m.type==='cart'?' cart':''}">${inner}${meta}</div>${m.buttons&&m.buttons.length?`<div class="btns">${m.buttons.map((b,i)=>`<button type="button" data-mid="${m.id}" data-bi="${i}" ${used?'disabled':''}>${esc(b.t)}</button>`).join('')}</div>`:''}</div>`}
 function renderChat(){
  const p=S.active,c=convo(p),box=$('#msgs'),near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
- $('#waName').textContent=S.settings.brand;$('#waAv').textContent=initials(S.settings.brand);
- box.innerHTML=`<div class="day">TODAY</div><div class="enc">Concept demo by Orda for ${esc(S.settings.brand)}. Not an official ordering channel: no real orders or payments happen here.</div>`+c.msgs.map(m=>bubble(m,p)).join('')+`<div class="row in typing" id="typ"><div class="bub"><i></i><i></i><i></i></div></div>`;
+ $('#waName').textContent=S.settings.brand;
+ box.innerHTML=`<div class="day">TODAY</div><div class="enc">Concept demo by Orda (Inphint) for ${esc(S.settings.brand)}. Not an official ordering channel: no real orders or payments happen here.</div>`+c.msgs.map(m=>bubble(m,p)).join('')+`<div class="row in typing" id="typ"><div class="bub"><i></i><i></i><i></i></div></div>`;
  $('#pausedBar').classList.toggle('on',!!c.paused);renderTyping();
  if(near||c.msgs.length<3)box.scrollTop=box.scrollHeight}
 function renderTyping(){const on=typingFor===S.active;const e=$('#typ');if(e)e.classList.toggle('on',on);$('#waSub').textContent=on?'typing…':'online';if(on){const b=$('#msgs');b.scrollTop=b.scrollHeight}}
@@ -139,7 +143,7 @@ function gotPhoto(p,data){const c=convo(p);push(p,{from:'cust',type:'image',img:
 $('#custSel').addEventListener('change',e=>{if(e.target.value==='__new'){const n=['Bilal Ahmed','Hira Malik','Usman Butt','Amna Iqbal'][Object.keys(S.customers).length%4];const ph='9232'+String(Math.floor(1e7+Math.random()*9e7));S.customers[ph]={name:n,phone:ph,orders:0,spent:0,last:null,custom:true};S.active=ph}else S.active=e.target.value;commit()});
 
 /* ================= RENDER: KITCHEN ================= */
-let soundOn=true,actx=null;
+let soundOn=true,actx=null;const AI_LIMIT=20;
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
 document.addEventListener('pointerdown',unlockAudio,{once:true});
 function beep(){if(!soundOn||!actx)return;try{[0,.18,.36].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;o.type='sine';g.gain.setValueAtTime(.0001,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d+.16);o.connect(g).connect(actx.destination);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.18)})}catch(e){}}
@@ -155,7 +159,7 @@ function renderKitchen(){
  const put=(id,arr,cnt)=>{$(id).innerHTML=arr.length?arr.map(ticket).join(''):'<div class="empty">No orders here</div>';$(cnt).textContent=arr.length};
  put('#kNew',live.filter(o=>o.status==='new'),'#cN');put('#kPrep',live.filter(o=>o.status==='preparing'),'#cP');put('#kReady',live.filter(o=>o.status==='ready'||o.status==='out'),'#cR');
  const done=S.orders.filter(o=>o.status==='done'&&dayKey(o.t)===dayKey(Date.now())).length;$('#kDone').textContent=done+' completed today';
- $('#soldout').innerHTML=S.items.filter(i=>i.cat!=='drinks').map(i=>`<button type="button" class="${avail(i)?'':'x'}" data-so="${i.id}">${esc(i.name)}</button>`).join('')}
+ $('#soldout').innerHTML=menuItems().filter(i=>i.cat!=='drinks').map(i=>`<button type="button" class="${avail(i)?'':'x'}" data-so="${i.id}">${esc(i.name)}</button>`).join('')}
 $('#pKitchen').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;unlockAudio();
  if(b.id==='soldBtn'){$('#soldout').classList.toggle('on');b.classList.toggle('on');return}
  if(b.id==='sndBtn'){soundOn=!soundOn;b.textContent=soundOn?'Sound on':'Sound off';b.classList.toggle('on',soundOn);if(soundOn)beep();return}

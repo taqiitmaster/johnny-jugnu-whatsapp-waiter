@@ -58,7 +58,7 @@ function save(){S.v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}c
 let bc=null;try{bc=new BroadcastChannel('ordaJJ')}catch(e){}
 let room=null;
 function shareState(){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';const pkt={from:ME,v:S.v,s};try{bc&&bc.postMessage(pkt)}catch(e){}try{room&&room.emit('state',pkt)}catch(e){}}
-function receive(pkt){if(!pkt||pkt.from===ME||!pkt.s||pkt.v<=S.v)return;const key=S.settings.groqKey,active=S.active,before=S.orders.length,pb=Object.values(S.convos).filter(x=>x.paused).length;S=pkt.s;S.settings.groqKey=key;if(S.convos[active]||S.customers[active])S.active=active;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.orders.length>before)newOrderAlert();if(SCREEN==='manager'&&Object.values(S.convos).filter(x=>x.paused).length>pb)beep();renderAll()}
+function receive(pkt){if(!pkt||pkt.from===ME||!pkt.s||pkt.v<=S.v)return;const key=S.settings.groqKey,active=S.active,before=S.orders.length,pb=Object.values(S.convos).filter(x=>x.paused).length,fb0=S.feedback.length;S=pkt.s;S.settings.groqKey=key;if(S.convos[active]||S.customers[active])S.active=active;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.orders.length>before)newOrderAlert();if(SCREEN==='manager'&&(Object.values(S.convos).filter(x=>x.paused).length>pb||S.feedback.slice(fb0).some(f=>f.n&&f.n<=2)))beep();syncAlias();renderAll()}
 if(bc)bc.onmessage=e=>receive(e.data);
 function commit(){save();renderAll();shareState()}
 
@@ -92,7 +92,8 @@ HIST=genHist();
 
 /* ================= PRICING ================= */
 const item=id=>S.items.find(i=>i.id===id);
-const avail=it=>it&&it.avail!==false;
+const avail=it=>it&&!it.deleted&&it.avail!==false;
+const menuItems=()=>S.items.filter(i=>!i.deleted);
 const offOf=it=>Math.max(0,Math.min(60,(it&&it.off)|0));
 function rawBase(it,size){return it.sizes?(it.sizes[size]||it.sizes.smol):it.price}
 function base(it,size){const r=rawBase(it,size),o=offOf(it);return o?Math.round(r*(1-o/100)):r}
@@ -196,3 +197,6 @@ const ALIAS=[['filletmax',['fillet pro max','fillet promax','filet pro max','fil
 const SAL=[['greek',['greek','honey mustard']],['jalapeno',['jalapeno sauce','jalapeno']],['chipotle',['chipotle','chipotlay']],['atomic',['atomic']],['garlic',['garlic','lehsan']],['mushroom',['mushroom sauce','mushroom']]];
 const AAL=[['patty',['double patty','extra patty','2 patty']],['cheese',['extra cheese','cheese','cheez']],['pickles',['pickles','pickle','achar']],['corn',['sweet corn','corn','makai']],['shrooms',['extra mushroom','shrooms','mushrooms']],['jal',['extra jalapeno','jalapenos']],['dip',['sauce dip','extra dip','dip']]];
 const NUM={ek:1,aik:1,one:1,a:1,an:1,do:2,two:2,teen:3,three:3,char:4,chaar:4,four:4,panch:5,paanch:5,five:5,che:6,chay:6,six:6};
+
+// New menu items added by the owner need a name the chat can recognise.
+function syncAlias(){for(const i of S.items)if(i.custom&&!ALIAS.some(a=>a[0]===i.id))ALIAS.push([i.id,[norm(i.name)]])}

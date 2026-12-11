@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Manager · Live chats · Orda</title>
+<title>Manager · Live chats · Orda by Inphint</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="claude:search" content="Orda, an AI waiter on WhatsApp, shown as a concept demo for a Lahore burger and wings brand. A customer chats in a WhatsApp-style phone, gets the menu picture, orders burgers and wraps with two sauces and add-ons, and checks out. Orders appear on a dark kitchen board and an owner dashboard with sales, chats and menu settings.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,6 +59,27 @@ html[data-screen=manager] #oTabs{display:none}
 html[data-screen=owner] #oTabs [data-o=chats],html[data-screen=owner] #oTabs [data-o=settings]{display:none}
 html:not([data-screen=all]) #brainBadge{display:none!important}
 html[data-screen=owner] .out,html[data-screen=manager] .out,html[data-screen=kitchen] .out{margin-left:auto!important}
+html[data-screen=manager] #oTabs{display:flex!important}
+html[data-screen=manager] #oTabs [data-o=overview],html[data-screen=manager] #oTabs [data-o=orders],html[data-screen=manager] #oTabs [data-o=menu],html[data-screen=manager] #oTabs [data-o=settings],html[data-screen=manager] #oTabs [data-o=customers]{display:none}
+html[data-screen=owner] #oTabs [data-o=feedback],#oTabs [data-o=customers]{display:none}
+.logo .by{font:600 11px Inter,system-ui,sans-serif;font-style:normal;color:#bdbab2;letter-spacing:.2px;margin-left:-2px;align-self:flex-end;padding-bottom:4px;white-space:nowrap}
+.jj{width:36px;height:36px;border-radius:50%;flex:none;display:block}
+.top .jjwrap{display:flex;align-items:center;gap:8px;margin-left:14px;color:#e9e6dc;font-size:13px;font-weight:600;white-space:nowrap}
+@media(max-width:999px){.top .jjwrap span{display:none}.top .jjwrap{margin-left:auto}.logo small{display:none}}
+.snd{display:none}html[data-screen=manager] .snd{display:inline-flex;align-items:center;margin-left:auto!important}
+html[data-screen=manager] #logoutBtn{margin-left:8px!important}
+.gcard .gjj{display:flex;align-items:center;gap:10px;margin:0 0 14px;color:#d8d5cc;font-size:13.5px}.gcard .gjj img{width:44px;height:44px;border-radius:50%}
+img.av{object-fit:cover;background:#fff;padding:0}
+details.day{display:block;width:100%;max-width:none;box-sizing:border-box;background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;overflow:hidden}
+details.day>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-size:15px;list-style:none}
+details.day>summary::-webkit-details-marker{display:none}
+details.day>summary b::before{content:'▸ ';color:#8d8a80}details.day[open]>summary b::before{content:'▾ '}
+details.day>summary span{color:#5f5d56;font-size:14px;white-space:nowrap}
+details.day .dt{padding:0 8px 8px;overflow-x:auto}
+.fbar.sm button{font-size:13px;min-height:32px;padding:4px 10px}
+.osum{margin:4px 0 12px;font-size:15px}
+.fb.low{background:#fdecea;border-radius:8px;padding:10px;margin:6px 0;border:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .gate{position:fixed;inset:0;z-index:50;background:#1c1b17;display:flex;align-items:center;justify-content:center;padding:20px}
 .gate[hidden]{display:none}
 .gcard{width:100%;max-width:360px;background:#26251f;border:1px solid #3a3931;border-radius:16px;padding:28px 24px;color:#f3f1ea}
@@ -81,12 +102,13 @@ html[data-screen=owner] .out,html[data-screen=manager] .out,html[data-screen=kit
 }
 </style>
 <header class="top">
- <a class="logo" href="/" style="text-decoration:none"><i>O</i><span>ORDA</span><small id="brandName">AI waiter · concept demo for Johnny &amp; Jugnu</small></a>
+ <a class="logo" href="/" style="text-decoration:none"><i>O</i><span>ORDA</span><em class="by">by Inphint</em><small id="brandName">AI waiter · concept demo for Johnny &amp; Jugnu</small></a><div class="jjwrap"><img class="jj" src="/img/jj-logo.png" alt="Johnny &amp; Jugnu logo"><span>Johnny &amp; Jugnu</span></div>
  <nav class="tabs" role="tablist">
   <button role="tab" data-v="kitchen" aria-selected="true">Kitchen<span class="badge" id="bK"></span></button>
   <button role="tab" data-v="owner" aria-selected="false">Owner<span class="badge" id="bO"></span></button>
  </nav>
 <button class="brain" id="brainBadge" title="Change the bot's brain in Owner, Settings">Brain: <b>Offline demo</b></button>
+ <button class="out snd on" id="mgrSnd" type="button">🔔 Sound on</button>
  <button class="out" id="logoutBtn" type="button">Sign out</button>
 </header>
 
@@ -175,7 +197,7 @@ html[data-screen=owner] .out,html[data-screen=manager] .out,html[data-screen=kit
  </div>
  <div class="phone">
   <div class="wa" id="wa">
-   <div class="wah"><div class="av" id="waAv">J&amp;J</div><div><b id="waName">Johnny &amp; Jugnu</b><span id="waSub">online</span></div><span class="vb">Business</span></div>
+   <div class="wah"><img class="av" id="waAv" src="/img/jj-logo.png" alt="Johnny &amp; Jugnu"><div><b id="waName">Johnny &amp; Jugnu</b><span id="waSub">online</span></div><span class="vb">Business</span></div>
    <div class="paused" id="pausedBar">🙋 Our manager has joined this chat</div>
    <div class="wab" id="msgs" aria-live="polite"></div>
    <div class="hints" id="hints"></div>
@@ -332,8 +354,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:light-dark(#faf8f3,#22211e)
   <button data-o="overview" aria-selected="true">Overview</button>
   <button data-o="orders" aria-selected="false">Orders</button>
   <button data-o="chats" aria-selected="false">Chats<span class="badge" id="bChats"></span></button>
-  <button data-o="customers" aria-selected="false">Customers</button>
   <button data-o="menu" aria-selected="false">Menu</button>
+  <button data-o="feedback" aria-selected="false">Feedback</button>
   <button data-o="settings" aria-selected="false">Settings</button>
  </div>
  <div class="ob" id="oBody"></div>
@@ -346,7 +368,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:light-dark(#faf8f3,#22211e)
  <button data-v="owner" aria-selected="false">Owner<span class="badge" id="mO"></span></button>
 </nav>
 <div class="gate" id="gate" hidden><form class="gcard" id="gForm" autocomplete="on">
- <div class="logo"><i>O</i><span>ORDA</span></div>
+ <div class="logo"><i>O</i><span>ORDA</span><em class="by">by Inphint</em></div>
+ <div class="gjj"><img src="/img/jj-logo.png" alt="Johnny &amp; Jugnu logo"><span>Johnny &amp; Jugnu</span></div>
  <h1>Manager · Live chats</h1><p>Enter the manager password to read and answer customer chats.</p>
  <input type="text" name="username" value="manager" autocomplete="username" hidden>
  <label for="gPass">Password</label><input id="gPass" type="password" autocomplete="current-password" required>

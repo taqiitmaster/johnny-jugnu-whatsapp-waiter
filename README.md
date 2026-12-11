@@ -1,4 +1,4 @@
-# Orda — AI waiter on WhatsApp (concept demo)
+# Orda by Inphint — AI waiter on WhatsApp (concept demo)
 
 Orda answers a cafe's WhatsApp like a good waiter: it shows the menu, takes
 custom orders (sauces, add-ons, meals), checks out, and keeps the customer updated.
@@ -13,8 +13,8 @@ unofficial concept demo: not affiliated with Johnny & Jugnu, and no real orders 
 | `/` | Start page with links to all screens | none |
 | `/chat` | Customer WhatsApp (chat with the AI waiter) | none |
 | `/kitchen` | Kitchen screen (live orders, payment check) | `KITCHEN_PASSWORD` |
-| `/manager` | Manager: live chats, take over when a customer asks for the manager | `MANAGER_PASSWORD` |
-| `/owner` | Owner panel (sales, orders, customers, feedback, menu and deals) | `OWNER_PASSWORD` |
+| `/manager` | Manager: live chats (take over, reply, hand back) and customer feedback, with sound alerts | `MANAGER_PASSWORD` |
+| `/owner` | Owner panel: sales for today/week/month/year, orders by day, menu (add, edit, delete, deals) | `OWNER_PASSWORD` |
 
 Open each screen in its own tab or window on the same computer: they update each other live.
 Live orders and chats are saved in that browser, so screens on different devices do not share orders yet.
@@ -60,3 +60,10 @@ The AI keys and passwords stay on the server (`api/chat.js`, `api/login.js`); th
 The AI is only called when the customer asks something or orders in free text. These are handled with fixed messages and use no AI at all:
 order type, address, table number, payment method, "yes, confirm", "I've paid", payment screenshots, feedback comments, "menu", "thanks", every button tap, and every kitchen status update (accepted, payment received, ready, rider left, delivered).
 Each AI call sends only the last 10 messages, and replies are capped at 600 tokens.
+
+## Rules built in
+
+- Burgers, wraps and No Bun items need exactly 2 sauces before checkout.
+- Each customer gets up to 20 AI replies a day; after that the chat goes to the manager automatically. Handing the chat back to the AI resets the count.
+- Chats are cleared every Monday at 12 am so stored data stays small. Orders (for the owner's reports) are kept; feedback is kept for 90 days.
+- Menu items the owner deletes disappear from WhatsApp straight away; past orders still show them.
