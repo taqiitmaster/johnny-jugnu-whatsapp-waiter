@@ -73,3 +73,18 @@ Each AI call sends only the last 10 messages, and replies are capped at 600 toke
 1. Gemini answers first (2 models tried, 9 seconds each at most).
 2. If Gemini fails, Groq answers (add `GROQ_API_KEY` in Vercel).
 3. If both fail, the backup brain answers: about 105 common questions in Roman Urdu and English (sauces and spice, combos, delivery, timings, tax, payment, complaints, order status and more), in `js/faq.js`. Its answers use the live settings, so prices and fees stay correct.
+
+## Real WhatsApp (demo)
+
+Orda can answer a real WhatsApp number (Meta's free test number is enough for demos).
+
+1. Vercel → your project → **Storage** → add **Upstash for Redis** (free) and connect it to the project.
+2. Vercel → Settings → Environment Variables:
+   - `WA_TOKEN` – permanent access token (Meta Business Settings → System users)
+   - `WA_PHONE_ID` – "Phone number ID" from Meta → WhatsApp → API Setup
+   - `WA_VERIFY_TOKEN` – any secret word you choose
+   - `WA_APP_SECRET` – optional, Meta app → Settings → Basic → App secret
+3. Meta → WhatsApp → Configuration → Webhook: Callback URL `https://<your-site>/api/wa`, Verify token = your `WA_VERIFY_TOKEN`, then subscribe to **messages**.
+4. Open `/manager`, sign in, press **Live WhatsApp**. Keep that screen open: it runs the waiter for WhatsApp chats and sends the kitchen's updates.
+
+How it works: `api/wa.js` receives messages and queues them in the database; the Manager screen (`js/wa.js`) collects them, runs the waiter and sends replies through `api/bridge.js`. Replies only go to people who messaged in the last 24 hours.
