@@ -67,3 +67,9 @@ Each AI call sends only the last 10 messages, and replies are capped at 600 toke
 - Each customer gets up to 20 AI replies a day; after that the chat goes to the manager automatically. Handing the chat back to the AI resets the count.
 - Chats are cleared every Monday at 12 am so stored data stays small. Orders (for the owner's reports) are kept; feedback is kept for 90 days.
 - Menu items the owner deletes disappear from WhatsApp straight away; past orders still show them.
+
+## When the AI is unavailable
+
+1. Gemini answers first (2 models tried, 9 seconds each at most).
+2. If Gemini fails, Groq answers (add `GROQ_API_KEY` in Vercel).
+3. If both fail, the backup brain answers: about 105 common questions in Roman Urdu and English (sauces and spice, combos, delivery, timings, tax, payment, complaints, order status and more), in `js/faq.js`. Its answers use the live settings, so prices and fees stay correct.

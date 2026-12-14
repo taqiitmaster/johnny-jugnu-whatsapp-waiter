@@ -17,7 +17,7 @@
   ],
   "functions": {
     "api/chat.js": {
-      "maxDuration": 30
+      "maxDuration": 45
     },
     "api/login.js": {
       "maxDuration": 10

@@ -24,9 +24,8 @@ async function brainRun(p,text){
    if(!reply&&!follow.length)offline(p,text);
    await chain;return}
   catch(e){setTyping(p,false);lastErr=(kind==='server'?'Server: ':kind==='groq'?'Groq: ':'Claude: ')+String(e.message||e).slice(0,200)}}
- console.warn('Orda AI did not answer:',lastErr);lastBrain='AI unavailable';renderBrain();
- const busy=/429|limit|busy|every model/i.test(lastErr);
- botSay(p,{type:'text',text:L(c,busy?'Maazrat 🙏 Is waqt bohat orders aa rahe hain. Bas 1 minute baad dobara message kar dein.':'Maazrat 🙏 Abhi connection mein masla hai. Thori dair baad dobara message kar dein.',busy?'Sorry 🙏 We’re very busy right now. Please message again in a minute.':'Sorry 🙏 We’re having a connection problem. Please try again in a moment.')});await chain}
+ console.warn('Orda AI did not answer, backup brain replied:',lastErr);lastBrain='Backup brain';renderBrain();
+ offline(p,text);await chain}
 
 /* ================= MENU IMAGE (canvas) ================= */
 let menuURL='',menuKey='';

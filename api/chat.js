@@ -9,6 +9,8 @@ const MAX_CHARS = 40000;
 const PER_MINUTE = 20; // per visitor, best effort
 const hits = new Map();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PER_CALL_MS = 9000; // a model that has not answered in 9 s is skipped
+const withTimeout = (opts) => ({ ...opts, signal: AbortSignal.timeout(PER_CALL_MS) });
 
 function limited(ip) {
   const now = Date.now();
@@ -72,11 +74,11 @@ async function callGemini(model, messages, key) {
   ];
   let r;
   for (const generationConfig of attempts) {
-    r = await fetch(GEM + '/models/' + encodeURIComponent(model) + ':generateContent', {
+    r = await fetch(GEM + '/models/' + encodeURIComponent(model) + ':generateContent', withTimeout({
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig }),
-    });
+    }));
     if (r.status !== 400) break;
     const t = await r.clone().text();
     if (/API key|API_KEY/i.test(t)) break;
@@ -107,7 +109,7 @@ async function callGroq(model, messages, key) {
   const payload = { model, messages, temperature: 0.5, max_tokens: 600, response_format: { type: 'json_object' } };
   if (/gpt-oss/.test(model)) payload.reasoning_effort = 'low';
   if (/qwen3/.test(model)) payload.reasoning_format = 'hidden';
-  const send = () => fetch(GROQ + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(payload) });
+  const send = () => fetch(GROQ + '/chat/completions', withTimeout({ method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(payload) }));
   let r = await send();
   if (r.status === 400) { delete payload.response_format; r = await send(); }
   if (!r.ok) return { status: r.status, error: (await r.text()).slice(0, 200), retry: Number(r.headers.get('retry-after')) || 0 };
@@ -143,13 +145,12 @@ module.exports = async (req, res) => {
   if (chars > MAX_CHARS) return res.status(413).json({ error: 'Conversation too long' });
 
   const plan = [];
-  if (gKey) for (const m of await geminiModels(gKey)) plan.push(['gemini', m]);
-  if (qKey) for (const m of await groqModels(qKey)) plan.push(['groq', m]);
+  if (gKey) for (const m of (await geminiModels(gKey)).slice(0, 2)) plan.push(['gemini', m]);
+  if (qKey) for (const m of (await groqModels(qKey)).slice(0, 2)) plan.push(['groq', m]);
 
   const errors = [];
   let wait = 0;
-  for (let round = 0; round < 2; round++) {
-    if (round === 1) { if (!wait) break; await sleep(Math.min(wait, 6) * 1000); } // everything busy: wait once and retry
+  for (let round = 0; round < 1; round++) {
     let badKey = { gemini: false, groq: false };
     for (const [prov, model] of round === 0 ? plan : plan.slice(0, 1)) {
       if (badKey[prov]) continue;
