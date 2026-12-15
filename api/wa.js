@@ -10,7 +10,7 @@
 const crypto = require('crypto');
 const db = require('./_store');
 
-const GRAPH = 'https://graph.facebook.com/' + (process.env.WA_GRAPH_VERSION || 'v23.0');
+const GRAPH = 'https://graph.facebook.com/' + (process.env.WA_GRAPH_VERSION || 'v25.0');
 const MAX_IMAGE = 900000; // bytes; bigger screenshots are skipped
 
 // Read the exact bytes Meta sent (needed to check the signature). Read the stream before touching req.body.

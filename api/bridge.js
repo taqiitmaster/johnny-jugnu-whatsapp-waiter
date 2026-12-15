@@ -6,7 +6,7 @@
 const db = require('./_store');
 const { roleOf } = require('./_auth');
 
-const GRAPH = 'https://graph.facebook.com/' + (process.env.WA_GRAPH_VERSION || 'v23.0');
+const GRAPH = 'https://graph.facebook.com/' + (process.env.WA_GRAPH_VERSION || 'v25.0');
 const LEASE_S = 20; // only one screen may run the waiter at a time
 
 function cleanPayload(p) {
