@@ -14,7 +14,7 @@
 
   const waPhones = new Set(load('orda.wa.phones', []));
   const sent = new Set(load('orda.wa.sent', []).slice(-3000));
-  let on = false, timer = null, scanTimer = null, startedAt = 0, sending = Promise.resolve(), fails = 0;
+  let on = false, run = 0, startedAt = 0, sending = Promise.resolve(), fails = 0;
 
   async function api(action, extra) {
     const r = await fetch('/api/bridge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, token: token(), bridge: BRIDGE, ...(extra || {}) }) });
@@ -42,11 +42,19 @@
     if (c.paused) { badge.owner++; beep(); renderAll(); return false; }
     return true;
   }
-  function botMsgs(p, list) { list.forEach((m) => botSay(p, m, 350)); }
+  function botMsgs(p, list) { list.forEach((m) => botSay(p, m, 150)); }
 
-  function menuCategories(c) {
-    const cats = CATS.filter((cat) => menuItems().some((i) => i.cat === cat.id && avail(i)));
-    return { type: 'text', text: L(c, 'Hamara menu 👇 Category select karein.', 'Our menu 👇 Pick a category.'), waList: { button: 'Menu', sections: [{ title: 'Menu', rows: cats.map((cat) => ({ id: 'wa_cat:' + cat.id, title: cat.n, description: menuItems().filter((i) => i.cat === cat.id && avail(i)).map((i) => i.name).join(', ') })) }] } };
+  // The whole menu in one list (WhatsApp shows at most 10 rows): small categories in full, the rest as one row each.
+  const itemRow = (i) => ({ id: 'wa_item:' + i.id, title: (i.isNew ? '✨ ' : '') + i.name, description: (i.sizes ? 'Smol ' + rs(base(i, 'smol')) + ' / Large ' + rs(base(i, 'large')) : rs(base(i))) + (offOf(i) ? ' · ' + offOf(i) + '% off' : '') + (i.desc ? ' · ' + i.desc : '') });
+  function menuCategories(c, text, keep = 0) {
+    const cats = CATS.map((cat) => ({ cat, its: menuItems().filter((i) => i.cat === cat.id && avail(i)) })).filter((x) => x.its.length);
+    let left = 10 - keep; const sections = [], more = [];
+    cats.forEach((x, k) => {
+      if (x.its.length + cats.length - k - 1 <= left) { sections.push({ title: x.cat.n, rows: x.its.map(itemRow) }); left -= x.its.length; }
+      else { more.push({ id: 'wa_cat:' + x.cat.id, title: x.cat.n + ' ›', description: x.its.map((i) => i.name).join(', ') }); left--; }
+    });
+    if (more.length) sections.push({ title: L(c, 'Aur bhi', 'More'), rows: more });
+    return { type: 'text', text: text || L(c, 'Hamara menu 👇 Jo pasand ho select karein. Har burger aur wrap ke saath *2 sauces free* 🥫', 'Our menu 👇 Pick what you like. Every burger and wrap comes with *2 free sauces* 🥫'), waList: { button: '📋 Menu', sections } };
   }
   function menuItemsOf(c, catId) {
     const cat = CATS.find((x) => x.id === catId);
@@ -57,13 +65,33 @@
     const c = convo(p), it = item(id);
     if (!it || !avail(it)) { botMsgs(p, [{ type: 'text', text: L(c, 'Maazrat, ye item abhi available nahi 🙏', 'Sorry, that item isn’t available right now 🙏'), buttons: [{ id: 'list', t: '📋 Menu' }] }]); return; }
     const l = { id: uid(), item: id, qty: 1, size: it.sizes ? (size || 'smol') : undefined, sauces: [], addons: [], meal: false, season: 'plain', drink: 'coke', upsize: false, variant: it.variants ? it.variants[0] : undefined, note: '' };
-    c.cart.push(l); c.stage = 'browse'; commit();
-    botMsgs(p, addedFollowups(p, [l]));
+    c.cart.push(l); c.stage = 'browse'; c.pay = null; commit();
+    if (it.sauces) return botMsgs(p, [sauceList(c, l)]);
+    botMsgs(p, [cartMsg(c, L(c, `✅ *${it.name}* add ho gaya!`, `✅ *${it.name}* added!`))]);
   }
+  // Sauce 1 (with the two favourite pairs on top), then sauce 2, each one tap.
   function sauceList(c, l) {
-    const it = item(l.item), max = reqS(it) || it.sauces || 0;
-    const left = SAUCES.filter((s) => !(l.sauces || []).includes(s.id));
-    return { type: 'text', text: L(c, `${it.name} ke liye sauce select karein (${(l.sauces || []).length}/${max}) 👇`, `Pick a sauce for your ${it.name} (${(l.sauces || []).length}/${max}) 👇`), waList: { button: 'Sauces', sections: [{ title: 'Sauces (free)', rows: left.map((s) => ({ id: 'wa_sauce:' + l.id + '|' + s.id, title: s.n + (s.h ? ' ' + '🌶'.repeat(s.h) : ''), description: s.d })) }] } };
+    const it = item(l.item), have = l.sauces || [], req = reqS(it), max = req || it.sauces || 1, pt = have.length ? PARTNER[have[0]] : '';
+    const rows = !have.length && req === 2 ? COMBOS.slice(0, 2).map((x) => ({ id: 'combo:' + l.id + '|' + x.s.join('+'), title: x.t, description: x.why })) : [];
+    SAUCES.filter((s) => !have.includes(s.id)).sort((a, b) => (b.id === pt) - (a.id === pt))
+      .forEach((s) => rows.push({ id: 'wa_sauce:' + l.id + '|' + s.id, title: (s.id === pt ? '⭐ ' : '') + s.n + (s.h ? ' ' + '🌶'.repeat(s.h) : ''), description: s.d }));
+    if (!req) rows.push({ id: 'nosauce:' + l.id, title: have.length ? L(c, '✅ Bas, itne kaafi', '✅ That’s enough') : L(c, 'Bina sauce', 'No sauce') });
+    const n = `(${have.length + 1}/${max})`;
+    const text = have.length ? L(c, `${it.name}: *${sauceNames(l)}* ✅\nAb agla sauce select karein ${n} 👇`, `${it.name}: *${sauceNames(l)}* ✅\nNow pick the next sauce ${n} 👇`)
+      : L(c, `✅ *${it.name}* add ho gaya!\n${req ? `Is ke saath *${max} sauces free* hain. Pehla sauce select karein ${n} 👇\nLog sab se zyada *Chipotle + Garlic* lete hain 🔥` : 'Konsa sauce? (free) 👇'}`, `✅ *${it.name}* added!\n${req ? `It comes with *${max} free sauces*. Pick the first one ${n} 👇\nMost people pick *Chipotle + Garlic* 🔥` : 'Which sauce? (free) 👇'}`);
+    return { type: 'text', text, waList: { button: '🥫 Sauces', sections: [{ title: 'Sauces (free)', rows }] } };
+  }
+  function cartMsg(c, head) {
+    const m = cartCard(c), btns = [{ id: 'more', t: '➕ Add more' }, { id: 'checkout', t: '✅ Checkout' }];
+    if (head) m.title = head + '\n\n' + m.title;
+    if (!c.upsold && c.cart.some((l) => item(l.item)?.meal && !l.meal)) { c.upsold = true; btns.unshift({ id: 'meal', t: '🍟 Make it a meal' }); }
+    return Object.assign(m, { buttons: btns });
+  }
+  // After a sauce choice: the next item that still needs sauces, or the cart.
+  function afterSauce(p, l) {
+    const c = convo(p), nx = c.cart.find(needsSauce);
+    if (nx) return botMsgs(p, [sauceList(c, nx)]);
+    botMsgs(p, [cartMsg(c, l && l.sauces.length ? L(c, `Zabardast choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`, `Great choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`) : '')]);
   }
   function cartEditList(c) {
     return { type: 'text', text: L(c, 'Kya hatana hai? 👇', 'What should I remove? 👇'), waList: { button: 'Edit order', sections: [{ title: 'Your order', rows: [...c.cart.map((l) => ({ id: 'wa_rm:' + l.id, title: ('Remove ' + item(l.item).name), description: lineLabel(l, true) })), { id: 'wa_menu', title: '➕ Add more', description: 'Open the menu' }] }] } };
@@ -72,7 +100,7 @@
   function handleButton(p, id, title) {
     const c = convo(p);
     const [k, arg] = String(id).split(/:(.*)/s);
-    const local = ['wa_menu', 'list', 'more', 'wa_cat', 'wa_item', 'item', 'wa_size', 'edit', 'wa_sauce', 'editcart', 'wa_rm', 'loc', 'attach'];
+    const local = ['wa_menu', 'list', 'more', 'wa_cat', 'wa_item', 'item', 'wa_size', 'edit', 'wa_sauce', 'combo', 'nosauce', 'editcart', 'wa_rm', 'loc', 'attach'];
     if (!local.includes(k)) { onButton(p, { id, t: title }); return; }
     if (!custSays(p, title)) return;
     if (k === 'wa_menu' || k === 'list' || k === 'more') return botMsgs(p, [menuCategories(c)]);
@@ -89,11 +117,17 @@
       const max = reqS(item(l.item)) || item(l.item).sauces || 1;
       if (!l.sauces.includes(sid) && l.sauces.length < max) l.sauces.push(sid);
       commit();
-      if (l.sauces.length < max) return botMsgs(p, [reqS(item(l.item)) ? saucePrompt(c, l) : sauceList(c, l)]);
-      return botMsgs(p, sauceDone(c, l));
+      return l.sauces.length < max ? botMsgs(p, [sauceList(c, l)]) : afterSauce(p, l);
+    }
+    if (k === 'combo' || k === 'nosauce') {
+      const [lid, ss] = arg.split('|'); const l = c.cart.find((x) => x.id === lid); if (!l) return;
+      if (k === 'combo') l.sauces = [...new Set([...l.sauces, ...ss.split('+')])].slice(0, reqS(item(l.item)) || 2);
+      else if (!l.sauces.length) l.noSauce = true;
+      commit();
+      return needsSauce(l) ? botMsgs(p, [sauceList(c, l)]) : afterSauce(p, l);
     }
     if (k === 'editcart') { c.stage = 'browse'; c.pay = null; commit(); return botMsgs(p, [c.cart.length ? cartEditList(c) : menuCategories(c)]); }
-    if (k === 'wa_rm') { c.cart = c.cart.filter((l) => l.id !== arg); commit(); return botMsgs(p, [c.cart.length ? Object.assign(cartCard(c), { buttons: [{ id: 'more', t: L(c, '➕ Aur add karein', '➕ Add more') }, { id: 'checkout', t: '✅ Checkout' }] }) : menuCategories(c)]); }
+    if (k === 'wa_rm') { c.cart = c.cart.filter((l) => l.id !== arg); commit(); return botMsgs(p, [c.cart.length ? cartMsg(c) : menuCategories(c)]); }
     if (k === 'loc') return botMsgs(p, [{ type: 'text', text: L(c, '📎 → *Location* dabayein aur apni location bhej dein, ya ghar ka address likh dein 📍', 'Tap 📎 → *Location* to send your location, or type your address 📍') }]);
     if (k === 'attach') return botMsgs(p, [{ type: 'text', text: L(c, 'Payment ka screenshot yahin bhej dein 📸 (📎 → Gallery)', 'Send the payment screenshot right here 📸 (📎 → Gallery)') }]);
   }
@@ -103,7 +137,7 @@
     const c = convo(p);
     c.wa = true;
     if (ev.kind === 'text' && ev.text) { if (custSays(p, ev.text)) brain(p, ev.text); return; }
-    if (ev.kind === 'button') { handleButton(p, ev.bid, ev.title || ev.bid); return; }
+    if (ev.kind === 'button') { queue(p, () => { handleButton(p, ev.bid, ev.title || ev.bid); return chain; }); return; }
     if (ev.kind === 'image' && ev.img) { gotPhoto(p, ev.img); return; }
     if (ev.kind === 'location') {
       const t = '📍 ' + (ev.text || 'Location') + ' https://maps.google.com/?q=' + ev.lat + ',' + ev.lng;
@@ -126,8 +160,15 @@
     else s += '\n*Total: ' + rs(T.cash) + '*';
     return s;
   }
-  function toPayloads(m) {
+  function toPayloads(m, p) {
     const body = m.type === 'cart' ? cartText(m) : String(m.text || '').trim();
+    const ids = (m.buttons || []).map((b) => b.id);
+    if (ids.includes('loc')) return [{ type: 'interactive', interactive: { type: 'location_request_message', body: { text: short(body, 1024) } } }];
+    if (ids.includes('list') && ids.every((i) => i === 'list' || i === 'reco')) {
+      const mm = menuCategories(convo(p), body, ids.includes('reco') ? 1 : 0);
+      if (ids.includes('reco')) mm.waList.sections.push({ title: '⭐', rows: [{ id: 'reco', title: '⭐ Best sellers', description: L(convo(p), 'Sab se zyada pasand kiye jane wale', 'Our most popular picks') }] });
+      return toPayloads(mm, p);
+    }
     if (m.type === 'image') return m.from === 'cust' ? [] : [{ type: 'text', text: { body: body || '📷' } }];
     if (m.waList) {
       return [{ type: 'interactive', interactive: { type: 'list', body: { text: short(body, 1024) || '👇' }, action: { button: m.waList.button, sections: m.waList.sections.map((s) => ({ title: s.title, rows: s.rows.map((r) => ({ id: r.id, title: short(r.title, 24), description: short(r.description, 72) })) })) } } }];
@@ -143,11 +184,11 @@
   }
   function sendOne(p, m) {
     sending = sending.then(async () => {
-      for (const payload of toPayloads(m)) {
+      for (const payload of toPayloads(m, p)) {
         const r = await api('send', { to: p, payload }).catch((e) => ({ ok: false, error: String(e) }));
         if (!r.ok) { fails++; console.warn('Orda: WhatsApp send failed', r.error); toast('WhatsApp: ' + short(r.error, 90)); setBtn('err', r.error); if (r.code === 190) { stop(); return; } }
         else { fails = 0; }
-        await new Promise((res) => setTimeout(res, 250));
+        await new Promise((res) => later(res, 80));
       }
     });
   }
@@ -167,14 +208,14 @@
   }
 
   // ---------------- on / off ----------------
-  async function tick() {
-    if (!on) return;
+  async function tick(me) {
+    if (!on || me !== run) return;
     try {
       const r = await api('pull');
       if (r.ok) { if (btn.dataset.state !== 'on' && !fails) setBtn('on'); for (const ev of r.events || []) handle(ev); }
       else { setBtn('err', r.error); if (r.busy || /sign in/i.test(r.error || '')) { toast(r.error); stop(); return; } }
     } catch (e) { setBtn('err', 'No internet connection'); }
-    timer = setTimeout(tick, 2000);
+    later(() => tick(me), 1500);
   }
   async function start() {
     const st = await api('status').catch(() => ({ ok: false, error: 'No internet connection' }));
@@ -183,11 +224,11 @@
     if (missing.length) { const msg = 'Not set up yet: ' + missing.join(', '); toast(msg); setBtn('err', msg); return; }
     on = true; startedAt = Date.now(); store('orda.wa.on', true); setBtn('on');
     toast('Live WhatsApp is on. Keep this screen open.');
-    scanTimer = setInterval(scan, 700);
-    tick();
+    const me = ++run, loop = () => { if (on && me === run) { scan(); later(loop, 400); } };
+    loop(); tick(me);
   }
   function stop() {
-    on = false; clearTimeout(timer); clearInterval(scanTimer); store('orda.wa.on'); setBtn('off');
+    on = false; store('orda.wa.on'); setBtn('off');
     api('stop').catch(() => {});
   }
   btn.addEventListener('click', () => (on ? stop() : start()));

@@ -29,6 +29,17 @@ const MEAL_P=350,UP_P=50;
 const KEY='ordaJJ.v4';
 const ME=Math.random().toString(36).slice(2);
 const INFO={hours:'12 pm – 2 am daily',loc:'DHA Phase 6, Lahore'};
+// Areas the riders go to. The owner can change this list in Menu → Delivery.
+const AREAS='Johar Town, Gulberg, Liberty, DHA (all phases), Bahria Town, Valencia, Fazaia';
+const OTHER_AREAS='model town|iqbal town|garden town|faisal town|township|wapda town|cantt|cavalry|askari|shadman|samanabad|ichra|mozang|anarkali|raiwind|gulshan ravi|sabzazar|shahdara|mughalpura|harbanspura|baghbanpura|krishan nagar|thokar|lake city|eden|paragon|state life|canal view|punjab society|pia society|nfc|revenue society|tariq garden|walled city|old lahore|ferozepur road|multan road';
+const areasOf=()=>S.settings.areas||AREAS;
+// Do we deliver to this address? true, false, or null when we can't tell from the text.
+function servesArea(text){const t=' '+norm(text).replace(/\b(defence|defense)\b/g,'dha').replace(/valentia|velencia/g,'valencia').replace(/phasaya|fazaya|fizaia/g,'fazaia')+' ';
+ if(areasOf().split(',').map(a=>norm(a.replace(/\(.*?\)/g,'')).split(' ')[0]).filter(Boolean).some(k=>t.includes(' '+k+' ')))return true;
+ return new RegExp(' ('+OTHER_AREAS+') ').test(t)?false:null}
+// A question rather than an answer? Questions always go to the AI waiter, never to a template.
+const isQ=raw=>/\?/.test(raw)||/\b(kya|kia|kitna|kitni|kitne|what|how|kab|kahan|kidhar|kaise|kese|kaisa|kaisi|kesa|which|kon|kaun|konsa|kaunsa|why|kyun|kyon|can you|do you|does|is it|are you|hoti|hogi|milega|milegi|mil jaye)\b/.test(norm(raw));
+function noDelivery(c,area){return{type:'text',text:L(c,`Maazrat 🙏 ${area?area+' mein':'Is area mein'} abhi delivery nahi hoti. Hum ${areasOf()} mein deliver karte hain.\nAap takeaway ya dine-in kar sakte hain (${INFO.loc}), ya kisi aur address pe mangwa lein 📍`,`Sorry 🙏 we don’t deliver to ${area||'that area'} yet. We deliver to ${areasOf()}.\nYou can pick it up or dine in (${INFO.loc}), or send another address 📍`),buttons:[{id:'type:takeaway',t:'🥡 Takeaway'},{id:'type:dinein',t:'🍽 Dine-in'}]}}
 // Burgers, wraps and No Bun items must have exactly 2 sauces.
 const reqS=it=>it&&['burgers','wraps','nobun'].includes(it.cat)?2:0;
 const needsSauce=l=>{const it=item(l.item);return reqS(it)&&(l.sauces||[]).length<reqS(it)};
@@ -46,13 +57,15 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const waFmt=s=>esc(s).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g,'$1<i>$2</i>');
+// Browsers slow normal timers in a background tab to once a minute. This one runs in a worker, so replies stay instant.
+const later=(()=>{try{const w=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])']))),f={};let n=0;w.onmessage=e=>{const g=f[e.data];delete f[e.data];if(g)g()};return(g,ms)=>{f[++n]=g;w.postMessage([n,ms|0])}}catch(e){return setTimeout}})();
 const norm=s=>String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9\u0600-\u06ff\s]/g,' ').replace(/\s+/g,' ').trim();
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ================= STATE ================= */
 let S;
 function defState(){
- return {v:Date.now(),settings:{brand:'Johnny & Jugnu',fee:150,freeAbove:3000,online:true,brain:'auto',groqKey:'',groqModel:'openai/gpt-oss-120b',hints:true},
+ return {v:Date.now(),settings:{brand:'Johnny & Jugnu',areas:AREAS,fee:150,freeAbove:3000,online:true,brain:'auto',groqKey:'',groqModel:'openai/gpt-oss-120b',hints:true},
   items:JSON.parse(JSON.stringify(BASE_ITEMS)),
   customers:{'923001234567':{name:'Ali Raza',phone:'923001234567',orders:4,spent:9640,last:Date.now()-6*864e5,returning:true},
              '923331112223':{name:'Sara Khan',phone:'923331112223',orders:0,spent:0,last:null,returning:false}},
@@ -117,7 +130,7 @@ function push(p,m){const c=convo(p);m.id=uid();m.t=Date.now();c.msgs.push(m);if(
 const L=(c,ur,en)=>c.lang==='en'?en:ur;
 let typingFor=null,chain=Promise.resolve();
 function setTyping(p,on){typingFor=on?p:null;renderTyping()}
-function botSay(p,m,delay=520){chain=chain.then(()=>new Promise(res=>{setTyping(p,true);setTimeout(()=>{setTyping(p,false);push(p,Object.assign({from:'bot',type:'text'},m));commit();res()},delay)}));return chain}
+function botSay(p,m,delay=520){chain=chain.then(()=>new Promise(res=>{setTyping(p,true);later(()=>{setTyping(p,false);push(p,Object.assign({from:'bot',type:'text'},m));commit();res()},delay)}));return chain}
 function detectLang(c,text){if(/[\u0600-\u06ff]/.test(text)){c.lang='ur';return}const t=norm(text);if(/\b(hai|hain|kya|chahiye|chaiye|mujhe|aur|karo|kardo|krdo|kar do|dikhao|bhai|yaar|wala|wali|kitna|kitne|nahi|nhi|haan|bas|acha|theek|thik|bhejo|dena|de do|mein|ka|ki|ke|hy|h|maine|mera|meri|diya|kr|kar|gaya|gya|hoga|shukriya)\b/.test(t))c.lang='ur';else if(t.split(' ').length>=3&&/\b(the|please|i|want|can|could|my|with|and|is|what|how|you|get|have|need|would|like)\b/.test(t))c.lang='en'}
 
 /* ---------- canned message builders ---------- */
@@ -129,7 +142,7 @@ function addedFollowups(p,lines){
  out.push({type:'text',text:txt});
  const needS=lines.find(needsSauce)||lines.find(l=>item(l.item).sauces&&!reqS(item(l.item))&&!(l.sauces||[]).length&&!l.noSauce);
  const needSize=lines.find(l=>item(l.item).sizes&&l.sizeGuess);
- if(needS&&reqS(item(needS.item)))out.push(saucePrompt(c,needS));
+ if(needS&&reqS(item(needS.item))){out.push(saucePrompt(c,needS));return out}
  else if(needS){const n=item(needS.item).sauces;out.push({type:'text',text:L(c,`${item(needS.item).name} ke saath konsi ${n>1?n+' sauces':'sauce'}? (free hai)\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`,`Which ${n>1?n+' sauces':'sauce'} with the ${item(needS.item).name}? (free)\nJalapeño 🌶 · Chipotle 🌶🌶 · Atomic 🌶🌶🌶 · Garlic · Greek (honey mustard) · Mushroom`),buttons:[{id:'edit:'+needS.id,t:L(c,'🥫 Sauce select karein','🥫 Choose sauce')},{id:'nosauce:'+needS.id,t:L(c,'Bina sauce','No sauce')}]})}
  if(needSize)out.push({type:'text',text:L(c,`${item(needSize.item).name} *Smol* rakha hai (${rs(item(needSize.item).sizes.smol)}). Large chahiye?`,`I’ve put the ${item(needSize.item).name} as *Smol* (${rs(item(needSize.item).sizes.smol)}). Want it large?`),buttons:[{id:'large:'+needSize.id,t:L(c,'Make it Large (+Rs 310)','Make it Large (+Rs 310)')}]});
  const mealable=c.cart.filter(l=>item(l.item)?.meal&&!l.meal);

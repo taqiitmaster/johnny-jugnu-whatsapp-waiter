@@ -44,6 +44,16 @@ async function downloadImage(mediaId) {
   return 'data:' + (meta.mime_type || 'image/jpeg').split(';')[0] + ';base64,' + buf.toString('base64');
 }
 
+// Blue ticks and "typing…" on the customer's phone straight away, while the waiter prepares the reply.
+async function typing(id) {
+  if (!process.env.WA_TOKEN || !process.env.WA_PHONE_ID || !(await db.cmd('EXISTS', 'orda:bridge'))) return;
+  await fetch(GRAPH + '/' + process.env.WA_PHONE_ID + '/messages', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: id, typing_indicator: { type: 'text' } }),
+  }).catch(() => {});
+}
+
 function toEvent(msg, names) {
   const ev = { id: msg.id, from: msg.from, name: names[msg.from] || '', t: Number(msg.timestamp || 0) * 1000 || Date.now() };
   if (msg.type === 'text') return { ...ev, kind: 'text', text: String(msg.text && msg.text.body || '').slice(0, 1000) };
@@ -96,6 +106,7 @@ module.exports = async (req, res) => {
           await db.cmd('SET', 'orda:window:' + msg.from, String(Date.now()), 'EX', 86400); // replies allowed for 24 h
           await db.cmd('RPUSH', 'orda:inbox', JSON.stringify(ev));
           await db.cmd('EXPIRE', 'orda:inbox', 86400);
+          await typing(msg.id);
         }
       }
     }

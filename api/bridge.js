@@ -18,6 +18,9 @@ function cleanPayload(p) {
   if (p.type === 'interactive' && p.interactive) {
     const i = p.interactive;
     const body = { text: String((i.body && i.body.text) || '👇').slice(0, 1024) };
+    if (i.type === 'location_request_message') {
+      return { type: 'interactive', interactive: { type: 'location_request_message', body, action: { name: 'send_location' } } };
+    }
     if (i.type === 'button') {
       const buttons = ((i.action && i.action.buttons) || []).slice(0, 3).map((b) => ({
         type: 'reply', reply: { id: String(b.reply.id).slice(0, 256), title: String(b.reply.title).slice(0, 20) },

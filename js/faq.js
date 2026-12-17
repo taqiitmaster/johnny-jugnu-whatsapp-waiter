@@ -16,6 +16,8 @@ const FAQ = [
   [/\b(refund|paise wapas|paisay wapas|money back|wapas karo)\b/, 'Refund ka faisla manager karte hain 🙏 Main aap ki baat un tak pohancha deta hoon, woh isi chat mein reply karenge.', 'Refunds are handled by the manager 🙏 I’ll pass this on and they’ll reply in this chat.', 'offer'],
   [/\b(bohat der|bahut der|itni der|very late|too late|so late|abhi tak nahi|still not|kab aaye ga|kab aayega|kab ayega)\b/, 'Intezar ke liye maazrat 🙏 Main aap ka order check karta hoon.', 'Sorry for the wait 🙏 Let me check your order.', 'status'],
 
+  [/\b(slow|sust|late reply|der se reply|reply.{0,12}(der|late|slow)|jaldi reply|jaldi karo|jaldi kro)\b/, 'Maazrat 🙏 thori der ho gayi. Ab main foran reply kar raha hoon, bataiye kya karna hai?', 'Sorry for the delay 🙏 I’m right here now, what can I do for you?', ['menu', 'checkout']],
+
   // ---- order status and changes ----
   [/\b(order kahan|order kidhar|where is my order|track|status|order ka kya bana|kitna time aur|kitni dair aur)\b/, 'Main check karta hoon 👇', 'Let me check 👇', 'status'],
   [/\b(cancel|cancel karna|cancel kar do|cancel kardo|nahi chahiye ab|order khatam)\b/, 'Order cancel karne ke liye main manager ko bata deta hoon 🙏 Agar kitchen ne abhi shuru nahi kiya to foran ho jayega.', 'I’ll ask the manager to cancel it 🙏 If the kitchen hasn’t started yet, it’s quick.', 'offer'],
@@ -79,7 +81,7 @@ const FAQ = [
   [/\b(delivery fee|delivery charge|delivery charges|delivery kitni|delivery kitne|delivery ka kitna|delivery cost|charges kitne)\b/, 'Delivery fee {fee} hai 🛵 {free} se upar ke order pe delivery *free*!', 'Delivery is {fee} 🛵 and *free* on orders above {free}!'],
   [/\b(free delivery|delivery free)\b/, '{free} se upar ke har order pe delivery *free* 🛵', 'Delivery is *free* on every order above {free} 🛵'],
   [/\b(delivery time|kitni der|kitni dair|kitna time|how long|kab tak|kitne minute|kitni jaldi)\b/, 'Delivery takreeban *{eta_d}* mein 🛵 Takeaway *{eta_t}* mein tayyar.', 'Delivery takes about *{eta_d}* 🛵 Takeaway is ready in *{eta_t}*.'],
-  [/\b(area|ilaqa|ilaka|deliver karte|delivery hoti|delivery deti|do you deliver|deliver to|deliver in)\b/, 'Apna address bhej dein, hum confirm kar dete hain ke aap ke area mein delivery hai ya nahi 📍', 'Send your address and we’ll confirm delivery to your area 📍'],
+  [/\b(area|ilaqa|ilaka|deliver karte|delivery hoti|delivery deti|do you deliver|deliver to|deliver in)\b/, 'Hum {areas} mein deliver karte hain 🛵 Apna address bhej dein, main confirm kar deta hoon 📍', 'We deliver to {areas} 🛵 Send your address and I’ll confirm 📍'],
   [/\b(minimum order|kam se kam|minimum kitna)\b/, 'Koi minimum order nahi 😊 Bas {free} se upar delivery free ho jati hai.', 'No minimum order 😊 Delivery becomes free above {free}.'],
   [/\b(takeaway|take away|pickup|pick up|khud le|khud aa ke|collect)\b/, 'Takeaway bilkul ho sakta hai 🛍 Order tayyar hone mein *{eta_t}*. Checkout pe "Takeaway" select karein.', 'Takeaway is no problem 🛍 Ready in *{eta_t}*. Choose "Takeaway" at checkout.', ['checkout']],
   [/\b(dine in|dine-in|baith ke|bait ke|restaurant mein khana|sitting|seating)\b/, 'Ji, aap restaurant aa ke bhi kha sakte hain 🍽 Checkout pe "Dine-in" chun ke table number likh dein.', 'Yes, you can eat in 🍽 Choose "Dine-in" at checkout and add your table number.'],
@@ -133,7 +135,7 @@ function faqFill(s) {
   const st = S.settings;
   return s.replace(/\{(\w+)\}/g, (m, k) => ({
     fee: rs(st.fee), free: rs(st.freeAbove), hours: INFO.hours.replace(/\s*daily$/i, ''), loc: INFO.loc, brand: st.brand,
-    eta_d: ETA.delivery, eta_t: ETA.takeaway, meal: MEAL_P, up: UP_P, dip: 200,
+    areas: areasOf(), eta_d: ETA.delivery, eta_t: ETA.takeaway, meal: MEAL_P, up: UP_P, dip: 200,
   })[k] ?? m);
 }
 

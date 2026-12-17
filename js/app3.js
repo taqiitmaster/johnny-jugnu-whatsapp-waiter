@@ -7,7 +7,7 @@ async function brainRun(p,text){
  c.ai.n++;
  const order=[];if(serverOK!==false)order.push('server');if(S.settings.groqKey)order.push('groq');if(!order.length&&sampleNS)order.push('claude');
  let tries=0;
- for(const kind of order){if(tries++)await new Promise(r=>setTimeout(r,2500));
+ for(const kind of order){if(tries++)await new Promise(r=>later(r,1500));
   setTyping(p,true);
   try{const out=kind==='server'?await serverBrain(p):kind==='groq'?await groq(p):await claudeBrain(p);setTyping(p,false);
    lastBrain=brainLabel(kind);lastErr='';renderBrain();
