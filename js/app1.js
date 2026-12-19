@@ -39,7 +39,14 @@ function servesArea(text){const t=' '+norm(text).replace(/\b(defence|defense)\b/
  if(areasOf().split(',').map(a=>norm(a.replace(/\(.*?\)/g,'')).split(' ')[0]).filter(Boolean).some(k=>t.includes(' '+k+' ')))return true;
  return new RegExp(' ('+OTHER_AREAS+') ').test(t)?false:null}
 // A question rather than an answer? Questions always go to the AI waiter, never to a template.
-const isQ=raw=>/\?/.test(raw)||/\b(kya|kia|kitna|kitni|kitne|what|how|kab|kahan|kidhar|kaise|kese|kaisa|kaisi|kesa|which|kon|kaun|konsa|kaunsa|why|kyun|kyon|can you|do you|does|is it|are you|hoti|hogi|milega|milegi|mil jaye)\b/.test(norm(raw));
+const isQ=raw=>(raw=String(raw||'').replace(/https?:\/\/\S+/g,''),/\?/.test(raw))||/\b(kya|kia|kitna|kitni|kitne|what|how|kab|kahan|kidhar|kaise|kese|kaisa|kaisi|kesa|which|kon|kaun|konsa|kaunsa|why|kyun|kyon|can you|do you|does|is it|are you|hoti|hogi|milega|milegi|mil jaye)\b/.test(norm(raw));
+// What's wrong with a delivery address, or null if it's fine.
+function addrIssue(c,text){const s=servesArea(text),pin=/maps\.google\.com\/\?q=/.test(text);
+ if(s===false)return noDelivery(c,'');
+ if(pin)return null;
+ if(!s)return{type:'text',text:L(c,`Ye kaunsa area hai? 🙏 Hum ${areasOf()} mein deliver karte hain. Poora address likh dein: *ghar no., street/block aur area* 🏠`,`Which area is this? 🙏 We deliver to ${areasOf()}. Please send the full address: *house no., street/block and area* 🏠`)};
+ if(!/\d/.test(text))return{type:'text',text:L(c,`Ji zaroor, wahan delivery hoti hai ✅ Ab poora address likh dein: *ghar no., street/block* aur area 🏠 Ya location share kar dein 📍`,`Sure, we deliver there ✅ Now please send the full address: *house no., street/block* and area 🏠 Or share your location 📍`)};
+ return null}
 function noDelivery(c,area){return{type:'text',text:L(c,`Maazrat 🙏 ${area?area+' mein':'Is area mein'} abhi delivery nahi hoti. Hum ${areasOf()} mein deliver karte hain.\nAap takeaway kar sakte hain (${INFO.loc}), ya kisi aur address pe mangwa lein 📍`,`Sorry 🙏 we don’t deliver to ${area||'that area'} yet. We deliver to ${areasOf()}.\nYou can pick it up (${INFO.loc}), or send another address 📍`),buttons:[{id:'type:takeaway',t:'🥡 Takeaway'}]}}
 // Burgers, wraps and No Bun items must have exactly 2 sauces.
 const reqS=it=>it&&['burgers','wraps','nobun'].includes(it.cat)?2:0;
@@ -97,8 +104,8 @@ function commit(){save();renderAll();shareState();syncPush()}
 const sync={v:0,base:null,busy:0};
 const syncToken=()=>{if(SCREEN==='server')return '';for(const r of ['manager','owner','kitchen']){try{const t=localStorage.getItem('orda.session.'+r);if(t)return t}catch(e){}}return ''};
 const syncCall=body=>fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:syncToken(),...body})}).then(r=>r.json());
-function syncIn(r){if(!r||!r.ok||!r.s||r.v<sync.v)return;sync.v=r.v;sync.base=JSON.parse(JSON.stringify(r.s));if(!sync.busy)receive({from:'server',v:S.v+1,s:r.s})}
-async function syncPush(){if(!sync.base||!syncToken())return;const ops=OrdaSync.diff(sync.base,S);if(!ops.length)return;const prev=sync.base;sync.base=JSON.parse(JSON.stringify(S));sync.busy++;let r=null;try{r=await syncCall({action:'push',ops})}catch(e){}sync.busy--;if(r&&r.ok)syncIn(r);else sync.base=prev}
+function syncIn(r){if(!r||!r.ok||!r.s||r.v<sync.v||sync.busy)return;sync.v=r.v;sync.base=JSON.parse(JSON.stringify(r.s));receive({from:'server',v:S.v+1,s:r.s})}
+async function syncPush(){if(!sync.base||!syncToken())return;const ops=OrdaSync.diff(sync.base,S);if(!ops.length)return;const prev=sync.base;sync.base=JSON.parse(JSON.stringify(S));sync.busy++;let r=null;try{r=await syncCall({action:'push',ops})}catch(e){}sync.busy--;if(r&&r.ok)syncIn(r);else{sync.base=prev;sync.v=0}}
 async function syncPull(){try{if(syncToken()&&!sync.busy){const r=await syncCall({action:'pull',v:sync.v});if(r.empty){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';syncIn(await syncCall({action:'seed',s}))}else syncIn(r)}}catch(e){}later(syncPull,!syncToken()?500:document.hidden?20000:3000)}
 if(SCREEN!=='server')later(syncPull,200);
 

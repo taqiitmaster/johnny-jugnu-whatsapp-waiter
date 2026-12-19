@@ -17,7 +17,7 @@ function parseItems(t){
 function offline(p,text){
  const c=convo(p),t=norm(text),send=list=>list.forEach(m=>botSay(p,m));
  const ms=parseItems(t);
- if(c.stage==='address'&&!ms.length&&t.length>3&&!isQ(text)){if(servesArea(text)===false)return send([noDelivery(c,'')]);c.address=text.trim();commit();return send(advanceCheckout(p))}
+ if(c.stage==='address'&&!ms.length&&t.length>3&&!isQ(text)){const bad=addrIssue(c,text);if(bad)return send([bad]);c.address=text.trim();commit();return send(advanceCheckout(p))}
  if(c.stage==='table'&&!ms.length){const n=(t.match(/\d+/)||[t])[0];c.table=n;commit();return send(advanceCheckout(p))}
  if(/\b(complain|complaint|shikayat|masla|problem)\b/.test(t)&&t.split(' ').length<=7)return send([{type:'text',text:L(c,'Ji bilkul, zaroor bataiye kya hua? 🙏 Main sun raha hoon.','Of course, please tell me what happened 🙏 I’m listening.')}]);
  if(/\b(staff|human|insaan|manager|complain|complaint|shikayat|call me|banda|person|owner)\b/.test(t)){c.offerHO='Customer asked for the manager';commit();return send([{type:'text',text:L(c,'Ji bilkul, main samajh gaya 🙏 Kya main aap ko hamare manager se connect kar doon?','Sure, I understand 🙏 Would you like me to connect you to our manager?'),buttons:staffBtns(c)}])}
@@ -90,7 +90,7 @@ SAUCES AND TASTE (recommend like a waiter who knows the customer)
 
 WHAT YOU KNOW
 - Everything about the food is in MENU, SAUCES, ADDONS, MEAL and INFO below. Answer only from this. Wings are 8 pieces, Nuggs 6, Balti 36 nuggs for sharing. Wraps are Smol or Large (ask if not said). Drinks: Coke, Sprite, Water.
-- Delivery fee Rs ${S.settings.fee}, free above Rs ${S.settings.freeAbove}. Delivery areas (ONLY these): ${areasOf()}. If asked about one of them, say yes. If asked about any other area, say sorry, delivery isn't available there yet, name our areas and offer takeaway or dine-in at ${INFO.loc}. Never promise delivery outside these areas. Always answer the customer's actual question first, in one or two lines, before asking for anything; if you don't know something, say so honestly and offer the manager. Delivery takes about ${ETA.delivery}; takeaway and dine-in about ${ETA.takeaway}. No minimum order.
+- Delivery fee Rs ${S.settings.fee}, free above Rs ${S.settings.freeAbove}. Delivery areas (ONLY these): ${areasOf()}. If asked about one of them, say yes. If asked about any other area, say sorry, delivery isn't available there yet, name our areas and offer takeaway or dine-in at ${INFO.loc}. Never promise delivery outside these areas. A delivery address needs the house number, street or block, and the area: if anything is missing, ask for it and never say the address is noted. Only put an address in order_type when it is complete. Always answer the customer's actual question first, in one or two lines, before asking for anything; if you don't know something, say so honestly and offer the manager. Delivery takes about ${ETA.delivery}; takeaway and dine-in about ${ETA.takeaway}. No minimum order.
 - Payment: JazzCash, Easypaisa, card or cash on delivery. In Punjab, tax is 8% for card/online and 16% for cash, so paying online is cheaper; the app shows both amounts.
 - Not on the menu: desserts, tea/coffee, beef, vegetarian mains. Say so kindly and suggest something close.
 - If you do not know something (halal certificate, allergens beyond what is listed, parking, branches, jobs, bookings), never guess: say you will check with the team and offer the manager.
@@ -190,7 +190,7 @@ function applyActions(p,acts){
   else if(ty==='remove'){c.cart.splice((a.line|0)-1,1);changed=true}
   else if(ty==='clear'){c.cart=[];changed=true}
   else if(ty==='checkout')ck=true;
-  else if(ty==='order_type'){if(isQ)continue;if(a.address&&String(a.address).replace(/[.\s-]/g,'').length<5)a.address='';if(['delivery','takeaway'].includes(a.value))c.orderType=a.value;if(a.address&&servesArea(a.address)===false){follow.push(noDelivery(c,''));continue}if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
+  else if(ty==='order_type'){if(isQ)continue;if(a.address&&String(a.address).replace(/[.\s-]/g,'').length<5)a.address='';if(['delivery','takeaway'].includes(a.value))c.orderType=a.value;if(a.address&&addrIssue(c,a.address)){c.stage='address';follow.push(addrIssue(c,a.address));continue}if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
   else if(ty==='payment'){if(isQ)continue;if(['wallet','card','cash'].includes(a.value))c.pay=a.value;ck=true}
   else if(ty==='place_order'){if(c.stage==='confirm')follow.push(...placeOrder(p));else ck=true}
   else if(ty==='reorder'&&S.lastOrderOf[p]){c.cart=JSON.parse(JSON.stringify(S.lastOrderOf[p])).map(l=>({...l,id:uid()}));changed=true}
@@ -235,7 +235,7 @@ function quick(p,text){
   else send(sauceDone(c,pend));
   return true}}
  const words=t.split(' ').filter(Boolean).length,short=words<=6,asks=isQ(text);
- if(c.stage==='address'&&t.length>5&&!asks){if(servesArea(text)===false){send([noDelivery(c,'')]);return true}c.address=text.trim().slice(0,140);commit();send(advanceCheckout(p));return true}
+ if(c.stage==='address'&&t.length>3&&!asks){const bad=addrIssue(c,text);if(bad){send([bad]);return true}c.address=text.trim().slice(0,140);commit();send(advanceCheckout(p));return true}
  if(c.stage==='table'&&/^\D{0,12}\d{1,3}\D{0,6}$/.test(t)){c.table=t.match(/\d+/)[0];commit();send(advanceCheckout(p));return true}
  if(c.stage==='type'&&short&&!asks){const v=/deliver|ghar|home/.test(t)?'delivery':/take ?away|pick ?up|khud/.test(t)?'takeaway':null;if(v){c.orderType=v;commit();send(advanceCheckout(p));return true}}
  if(c.stage==='payment'&&short&&!asks){const v=/jazz|easy ?paisa|online|wallet|transfer|raast/.test(t)?'wallet':/\bcard\b/.test(t)?'card':/cash|naqad|cod/.test(t)?'cash':null;if(v){c.pay=v;commit();send(advanceCheckout(p));return true}}

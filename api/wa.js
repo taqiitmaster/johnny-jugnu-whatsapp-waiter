@@ -44,6 +44,18 @@ async function downloadImage(mediaId) {
   return 'data:' + (meta.mime_type || 'image/jpeg').split(';')[0] + ';base64,' + buf.toString('base64');
 }
 
+// Which area a shared map pin is in (free OpenStreetMap lookup), so the waiter can check delivery areas.
+async function placeName(lat, lng) {
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=' + Number(lat) + '&lon=' + Number(lng), {
+      headers: { 'User-Agent': 'Orda by Inphint WhatsApp waiter (m.taqi542@gmail.com)', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(4000),
+    });
+    const j = await r.json();
+    const a = j.address || {};
+    return [a.house_number, a.road, a.neighbourhood, a.residential, a.quarter, a.suburb, a.city_district].filter(Boolean).join(', ') || String(j.display_name || '').split(',').slice(0, 4).join(',');
+  } catch (e) { return ''; }
+}
+
 function toEvent(msg, names) {
   const ev = { id: msg.id, from: msg.from, name: names[msg.from] || '', t: Number(msg.timestamp || 0) * 1000 || Date.now() };
   if (msg.type === 'text') return { ...ev, kind: 'text', text: String(msg.text && msg.text.body || '').slice(0, 1000) };
@@ -90,6 +102,7 @@ module.exports = async (req, res) => {
           const fresh = await db.cmd('SET', 'orda:seen:' + msg.id, '1', 'NX', 'EX', 86400);
           if (fresh !== 'OK') continue;
           const ev = toEvent(msg, names);
+          if (ev.kind === 'location') ev.text = [ev.text, await placeName(ev.lat, ev.lng)].filter(Boolean).join(' · ').slice(0, 200);
           if (ev.kind === 'image') {
             const data = await downloadImage(ev.media).catch(() => null);
             if (data) { const id = crypto.randomBytes(12).toString('hex'); await db.cmd('SET', 'orda:img:' + id, data, 'EX', 14 * 86400); ev.img = '/api/img?id=' + id; }

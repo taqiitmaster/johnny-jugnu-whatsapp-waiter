@@ -85,6 +85,9 @@
     const p = ensureCustomer(ev);
     const c = convo(p);
     c.wa = true;
+    // Every WhatsApp message is answered once, even if it reaches us twice.
+    if (ev.id && c.msgs.some((m) => m.wid === ev.id)) return;
+    const n0 = c.msgs.length;
     if (ev.kind === 'text' && ev.text) { if (custSays(p, ev.text)) brain(p, ev.text); }
     else if (ev.kind === 'button') queue(p, () => { handleButton(p, ev.bid, ev.title || ev.bid); return chain; });
     else if (ev.kind === 'image' && ev.img) gotPhoto(p, ev.img);
@@ -93,6 +96,8 @@
       if (custSays(p, t)) brain(p, t);
     } else if (custSays(p, '(sent something the waiter can’t read)')) botSay(p, { type: 'text', text: L(c, 'Maazrat, ye message main parh nahi sakta 🙏 Likh kar bata dein?', 'Sorry, I can’t read that kind of message 🙏 Could you type it?') });
     await settle(p);
+    const mine = convo(p).msgs.slice(n0).find((m) => m.from === 'cust');
+    if (mine && ev.id) { mine.wid = ev.id; commit(); }
   }
 
   // ---------------- sending ----------------
