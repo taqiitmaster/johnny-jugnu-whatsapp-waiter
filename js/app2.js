@@ -47,7 +47,6 @@ function offline(p,text){
  if(/\b(meal|fries|combo)\b/.test(t)&&c.cart.length)return onButtonSilent(p,{id:'meal'});
  if(/\b(deliver|delivery|ghar|home)\b/.test(t)&&c.cart.length&&!isQ(text)){c.orderType='delivery';commit();return send(advanceCheckout(p))}
  if(/\b(takeaway|take away|pickup|pick up|khud|aa kar|le jaun)\b/.test(t)&&c.cart.length){c.orderType='takeaway';commit();return send(advanceCheckout(p))}
- if(/\b(dine|dine in|table|yahin|yahan baith)\b/.test(t)&&c.cart.length){c.orderType='dinein';commit();return send(advanceCheckout(p))}
  if(/\b(jazz|jazzcash|easypaisa|easy paisa|online|wallet|transfer|raast)\b/.test(t)&&c.cart.length){c.pay='wallet';commit();return send(advanceCheckout(p))}
  if(/\bcard\b/.test(t)&&c.cart.length){c.pay='card';commit();return send(advanceCheckout(p))}
  if(/\b(cash|naqad|cod)\b/.test(t)&&c.cart.length){c.pay='cash';commit();return send(advanceCheckout(p))}
@@ -56,16 +55,18 @@ function offline(p,text){
  if(/^(hi|hello|hey|salam|slam|assalam|asalam|aoa|salaam|hy|helo)\b/.test(t)||t.length<3){const cu=S.customers[p];const back=cu&&cu.orders>0;return send([{type:'text',text:L(c,`Walaikum assalam${cu?' '+cu.name.split(' ')[0]:''}! 👋 ${S.settings.brand} mein khush aamdeed.${back?' Pichli dafa wala order dobara mangwana hai?':' Neeche menu se apni pasand select karein 😊'}`,`Hi${cu?' '+cu.name.split(' ')[0]:''}! 👋 Welcome to ${S.settings.brand}.${back?' Want your usual again?':' Pick anything from the menu below 😊'}`)+spIntro(c),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},...(back?[{id:'reorder',t:L(c,'🔁 Same as last time','🔁 Same as last time')}]:[]),{id:'reco',t:'⭐ Best sellers'}]}])}
  if(/\b(thanks|thank|shukriya|shukria|jazak)\b/.test(t))return send([{type:'text',text:L(c,'Aap ka shukriya! 🙏 Kuch aur chahiye to bata dein.','You’re welcome! 🙏 Anything else, just ask.')}]);
  if(faqAnswer(p,t))return;
- send([{type:'text',text:L(c,'Maaf kijiye, main theek se samajh nahi paya 🙏 Menu se select kar lein ya item ka naam likh dein, main foran add kar doon ga.','Sorry, I didn’t quite catch that 🙏 Pick from the menu or type the item name and I’ll add it right away.'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]);
+ // Never leave the customer stuck: offer the manager.
+ c.offerHO='The waiter could not answer: '+String(text).slice(0,80);commit();
+ send([{type:'text',text:L(c,'Maazrat 🙏 Ye baat main abhi theek se confirm nahi kar pa raha. Kya main aap ki baat hamare manager se karwa doon? Woh foran jawab denge.','Sorry 🙏 I can’t confirm that right now. Shall I connect you to our manager? They’ll reply right away.'),buttons:staffBtns(c)}]);
 }
 function onButtonSilent(p,b){const c=convo(p);const keep=c.msgs.length;onButton(p,{id:b.id,t:''});c.msgs.splice(keep,1);commit()}
 
 /* ================= AI BRAINS ================= */
 let sampleNS=null,lastBrain='',lastErr='';
-function menuForAI(){return menuItems().map(i=>`${i.id}|${i.name}|${i.sizes?'smol '+base(i,'smol')+'/large '+base(i,'large'):base(i)}${offOf(i)?'|DEAL '+offOf(i)+'% off, was '+(i.sizes?rawBase(i,'smol')+'/'+rawBase(i,'large'):rawBase(i)):''}${i.isNew?'|NEW':''}${reqS(i)?'|2 sauces required (free)':i.sauces?'|up to '+i.sauces+' free sauces':''}${i.addons?'|addons':''}${i.meal?'|meal':''}${i.variants?'|variant:'+i.variants.join('/'):''}${avail(i)?'':'|SOLD OUT'}${i.desc?'|'+i.desc:''}`).join('\n')}
+function menuForAI(){return menuItems().map(i=>`${i.id}|${i.name}|${i.sizes?'smol '+base(i,'smol')+'/large '+base(i,'large'):base(i)}${offOf(i)?'|DEAL '+offOf(i)+'% off, was '+(i.sizes?rawBase(i,'smol')+'/'+rawBase(i,'large'):rawBase(i)):''}${i.isNew?'|NEW':''}${reqS(i)?'|1 or 2 free sauces (at least 1 required)':i.sauces?'|up to '+i.sauces+' free sauces':''}${i.addons?'|addons':''}${i.meal?'|meal':''}${i.variants?'|variant:'+i.variants.join('/'):''}${avail(i)?'':'|SOLD OUT'}${i.desc?'|'+i.desc:''}`).join('\n')}
 function ctxFor(p){const c=convo(p),cu=S.customers[p]||{},o=S.orders.filter(x=>x.phone===p).pop();const T=totals(c);
  return `\n\nMENU (id|name|price Rs|options):\n${menuForAI()}\nSAUCES (free picks): ${SAUCES.map(s=>s.id+'('+s.d+(s.h?', heat '+s.h:'')+')').join(', ')}\nADDONS (Rs): ${ADDONS.map(a=>a.id+'='+a.n+' '+a.p).join(', ')}\nMEAL: +Rs 350 fries & drink (coke/sprite); fries season plain/walayti/desi (+10); upsize +50.\nINFO: open ${INFO.hours}; location ${INFO.loc}; delivery ONLY to ${areasOf()}; delivery fee Rs ${S.settings.fee}, free above Rs ${S.settings.freeAbove}; ETA delivery ${ETA.delivery}, takeaway ${ETA.takeaway}. Own riders. Prices include tax. ${S.settings.online?'Paying online (JazzCash/Easypaisa/card) costs less than cash (8% vs 16% tax); the app shows the amounts.':''}\nCUSTOMER: ${cu.name||'unknown'}; past orders ${cu.orders||0}${S.lastOrderOf[p]?'; last order: '+S.lastOrderOf[p].map(l=>lineLabel(l,true)).join(', '):''}\nCART: ${c.cart.length?c.cart.map((l,i)=>(i+1)+') '+lineLabel(l,true)+(l.sauces?.length?' sauces '+l.sauces.join('+'):'')+(l.addons?.length?' addons '+l.addons.join('+'):'')+(l.meal?' meal':'')).join('; ')+' | subtotal Rs '+T.sub:'empty'}\nSTAGE: ${c.stage}; order type ${c.orderType||'-'}; address ${c.address||'-'}; table ${c.table||'-'}; payment ${c.pay||'-'}\nSPECIALS MENTIONED: ${c.spShown?'yes':'no'}; customer messages so far: ${c.msgs.filter(m=>m.from==='cust').length}\nLATEST ORDER: ${o?o.id+' status '+o.status+(o.pay==='wallet'&&!o.paid?(o.proof?' (payment screenshot received, kitchen checking)':' (waiting for payment screenshot)'):'')+' placed '+hm(o.t):'none'}`}
-const SYS=()=>`You are "Ahmed", the WhatsApp waiter, order taker and customer-support person of ${S.settings.brand}, a popular burger, wings and wraps place in Lahore (${INFO.loc}, open ${INFO.hours}). You have worked there for years, know every item and sauce, and treat every customer like a guest at your own table. Customers message to ask questions and to order for delivery, takeaway or dine-in.
+const SYS=()=>`You are "Ahmed", the WhatsApp waiter, order taker and customer-support person of ${S.settings.brand}, a popular burger, wings and wraps place in Lahore (${INFO.loc}, open ${INFO.hours}). You have worked there for years, know every item and sauce, and treat every customer like a guest at your own table. Customers message to ask questions and to order for delivery or takeaway (this branch has NO dine-in: if asked, say so kindly and offer delivery or takeaway).
 
 HOW YOU TALK
 - Same language as the customer: Roman Urdu for Roman Urdu, Urdu script for Urdu, English for English. Mixing Urdu and English the way Lahoris do is natural.
@@ -82,7 +83,10 @@ SAUCES AND TASTE (recommend like a waiter who knows the customer)
 - Garlic: creamy, bold garlic, most people love it. Greek: a little sweet (honey mustard), not spicy. Mushroom: creamy and savoury, not spicy.
 - Favourite pairs: Chipotle + Garlic is the most popular (a little spicy, creamy). Atomic + Chipotle for spice lovers. Garlic + Greek for mild and a little sweet (good for kids). Garlic + Mushroom for creamy with no heat.
 - Ask about taste when they are unsure ("Teekha pasand hai ya halka?") and recommend a pair to match. For very spicy, suggest Atomic + Chipotle plus the Jalapeños add-on.
-- Burgers, wraps and No Bun items always come with exactly 2 free sauces (required). Crispy Wings 1 free sauce, Balti up to 5. If the customer names sauces, include them in add; if not, add the item anyway: the app shows one-tap sauce buttons.
+- Burgers, wraps and No Bun items (any of them) come with 1 or 2 free sauces: the customer may pick one or two, but at least one is required. Crispy Wings come with 1 free sauce. Balti comes with 5. If the customer names sauces, put them in add. If they don't, add the item anyway: the app then lists the sauces and asks. Never use checkout while a burger, wrap or No Bun item has no sauce: ask which sauce first.
+- Any burger, wrap or No Bun item can be made a meal (fries + drink, +Rs ${MEAL_P}) and can take add-ons.
+- The menu is sent as the restaurant's menu pictures (show_menu gives the customer a Menu button that sends them). Never type out the whole menu or tell them how to read it; just answer, or recommend one to three items when asked.
+- Add-ons are toppings added to an item for their price: Jalapeños, Shrooms, Pickles, Cheese, Sweet corn Rs 70 each, Double patty Rs 600, Sauce dip Rs 200. Call them by name ("Cheese add kar di, Rs 70"), never "extra cheese". A meal adds fries + drink for Rs 350 (fries seasoning Walayti or Desi +Rs 10, upsize +Rs 50). Drinks: Water Rs 60, Coke Rs 200, Sprite Rs 200.
 
 WHAT YOU KNOW
 - Everything about the food is in MENU, SAUCES, ADDONS, MEAL and INFO below. Answer only from this. Wings are 8 pieces, Nuggs 6, Balti 36 nuggs for sharing. Wraps are Smol or Large (ask if not said). Drinks: Coke, Sprite, Water.
@@ -135,12 +139,12 @@ You: {"reply":"I'm great, thanks for asking! 😊 Hungry? Have a look at the men
 
 Respond with ONLY a JSON object: {"reply":"...","actions":[...],"buttons":["max 3 short labels, optional"]}
 Actions:
-{"type":"show_menu"} adds a "View menu" list button to your reply
+{"type":"show_menu"} adds a Menu button to your reply (it sends the menu pictures)
 {"type":"add","item":"<id>","qty":1,"size":"smol|large","sauces":["<sauce id>"],"addons":["<addon id>"],"meal":true,"season":"plain|walayti|desi","drink":"coke|sprite","upsize":false,"variant":"Plain|Rami sauce","note":"..."}
 {"type":"update","line":1, ...same fields to change}
 {"type":"remove","line":1}  {"type":"clear"}
 {"type":"checkout"}
-{"type":"order_type","value":"delivery|takeaway|dinein","address":"...","table":"..."}
+{"type":"order_type","value":"delivery|takeaway","address":"..."}
 {"type":"payment","value":"wallet|card|cash"}
 {"type":"place_order"}  {"type":"reorder"}  {"type":"feedback","text":"..."}  {"type":"offer_handover","reason":"..."}`;
 function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-12).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,500)}))}
@@ -186,7 +190,7 @@ function applyActions(p,acts){
   else if(ty==='remove'){c.cart.splice((a.line|0)-1,1);changed=true}
   else if(ty==='clear'){c.cart=[];changed=true}
   else if(ty==='checkout')ck=true;
-  else if(ty==='order_type'){if(isQ)continue;if(a.address&&String(a.address).replace(/[.\s-]/g,'').length<5)a.address='';if(['delivery','takeaway','dinein'].includes(a.value))c.orderType=a.value;if(a.address&&servesArea(a.address)===false){follow.push(noDelivery(c,''));continue}if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
+  else if(ty==='order_type'){if(isQ)continue;if(a.address&&String(a.address).replace(/[.\s-]/g,'').length<5)a.address='';if(['delivery','takeaway'].includes(a.value))c.orderType=a.value;if(a.address&&servesArea(a.address)===false){follow.push(noDelivery(c,''));continue}if(a.address)c.address=String(a.address).slice(0,140);if(a.table)c.table=String(a.table).slice(0,10);ck=true}
   else if(ty==='payment'){if(isQ)continue;if(['wallet','card','cash'].includes(a.value))c.pay=a.value;ck=true}
   else if(ty==='place_order'){if(c.stage==='confirm')follow.push(...placeOrder(p));else ck=true}
   else if(ty==='reorder'&&S.lastOrderOf[p]){c.cart=JSON.parse(JSON.stringify(S.lastOrderOf[p])).map(l=>({...l,id:uid()}));changed=true}
@@ -215,6 +219,8 @@ function quick(p,text){
  if(c.stage==='feedback'){c.stage='browse';if(!/^(skip|no|nahi|nhi|nothing|kuch nahi|bas|no thanks)$/.test(t)){const f=S.feedback.filter(x=>x.id===c.fbOrder&&x.phone===p).pop();if(f)f.text=text.trim().slice(0,300);else S.feedback.push({id:c.fbOrder,phone:p,n:0,text:text.trim().slice(0,300),t:Date.now()});badge.owner++}commit();
   send([{type:'text',text:L(c,'Bohat shukriya! 🙏 Aap ki baat team tak pohancha di hai. Phir milenge!','Thank you so much! 🙏 I’ve passed it on to the team. See you soon!')}]);return true}
  if(parseItems(t).length)return false;
+ // "menu", "menu dikhao", "menu bhejo": the menu straight away (pictures on WhatsApp).
+ if(/\b(menu|menue|manu|menu card)\b/.test(t)&&t.split(' ').length<=5&&!isQ(text.replace(/\?/g,''))||/^(menu|menu\?)$/.test(t)){send(menuMsgs(p));return true}
  // "Model Town mein delivery karoge?": answer yes first, then carry on with the order.
  const ar=areaAsk(text);
  if(ar!==null){const ok=ar?servesArea(ar):null;
@@ -222,15 +228,16 @@ function quick(p,text){
   if(ok===null)return send([{type:'text',text:L(c,`Hum ${areasOf()} mein deliver karte hain 🛵 Aap ka address in mein se kisi area mein hai to bhej dein, main confirm kar deta hoon 📍`,`We deliver to ${areasOf()} 🛵 If your address is in one of these, send it and I’ll confirm 📍`)}]),true;
   const m={type:'text',text:L(c,`Ji haan, ${ar} mein delivery hoti hai ✅🛵 Takreeban ${ETA.delivery}, fee ${rs(S.settings.fee)} (${rs(S.settings.freeAbove)} se upar free).`,`Yes, we deliver to ${ar} ✅🛵 About ${ETA.delivery}, fee ${rs(S.settings.fee)} (free above ${rs(S.settings.freeAbove)}).`)};
   if(c.cart.length){c.orderType='delivery';commit();send([m,...advanceCheckout(p)])}else send([Object.assign(m,{buttons:[{id:'list',t:'📋 Menu'},{id:'reco',t:'⭐ Best sellers'}]})]);return true}
- const pend=c.cart.find(needsSauce);
- if(pend){const got=findIn(t,SAL).filter(x=>!pend.sauces.includes(x));if(got.length){pend.sauces=[...pend.sauces,...got].slice(0,2);commit();
+ // Sauce names typed for an item waiting for its sauces (a question about a sauce goes to the AI instead).
+ const pend=c.cart.find(needsSauce)||c.cart.slice().reverse().find(l=>item(l.item)?.sauces&&!reqS(item(l.item))&&!(l.sauces||[]).length&&!l.noSauce);
+ if(pend&&(!isQ(text)||findIn(t,SAL).length>1)){const got=findIn(t,SAL).filter(x=>!pend.sauces.includes(x));if(got.length){pend.sauces=[...pend.sauces,...got].slice(0,reqS(item(pend.item))||item(pend.item).sauces||2);commit();
   if(needsSauce(pend))send([saucePrompt(c,pend)]);
   else send(sauceDone(c,pend));
   return true}}
  const words=t.split(' ').filter(Boolean).length,short=words<=6,asks=isQ(text);
  if(c.stage==='address'&&t.length>5&&!asks){if(servesArea(text)===false){send([noDelivery(c,'')]);return true}c.address=text.trim().slice(0,140);commit();send(advanceCheckout(p));return true}
  if(c.stage==='table'&&/^\D{0,12}\d{1,3}\D{0,6}$/.test(t)){c.table=t.match(/\d+/)[0];commit();send(advanceCheckout(p));return true}
- if(c.stage==='type'&&short&&!asks){const v=/deliver|ghar|home/.test(t)?'delivery':/take ?away|pick ?up|khud/.test(t)?'takeaway':/dine|table|yahin|baith/.test(t)?'dinein':null;if(v){c.orderType=v;commit();send(advanceCheckout(p));return true}}
+ if(c.stage==='type'&&short&&!asks){const v=/deliver|ghar|home/.test(t)?'delivery':/take ?away|pick ?up|khud/.test(t)?'takeaway':null;if(v){c.orderType=v;commit();send(advanceCheckout(p));return true}}
  if(c.stage==='payment'&&short&&!asks){const v=/jazz|easy ?paisa|online|wallet|transfer|raast/.test(t)?'wallet':/\bcard\b/.test(t)?'card':/cash|naqad|cod/.test(t)?'cash':null;if(v){c.pay=v;commit();send(advanceCheckout(p));return true}}
  if(c.stage==='confirm'&&short&&!asks&&/\b(haan|han|ha|yes|yep|ok|okay|confirm|theek|thik|done|ji|jee|sure|kar do|kardo|bilkul)\b/.test(t)&&!/\b(nahi|nhi|no|change|badal|ruko|wait)\b/.test(t)){send(placeOrder(p));return true}
  const w=awaitingProof(p);

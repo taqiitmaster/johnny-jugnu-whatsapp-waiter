@@ -9,9 +9,6 @@
 const crypto = require('crypto');
 const db = require('./_store');
 const state = require('./_state');
-// Lets the waiter keep working after Meta gets its quick "ok".
-let waitUntil = null;
-try { ({ waitUntil } = require('@vercel/functions')); } catch (e) {}
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.WA_GRAPH_VERSION || 'v25.0');
 const MAX_IMAGE = 900000; // bytes; bigger screenshots are skipped
@@ -106,9 +103,9 @@ module.exports = async (req, res) => {
   } catch (e) {
     console.error('Orda webhook error:', e && e.message);
   }
-  // Answer Meta straight away (otherwise it sends the message again), then reply to the customer.
-  const work = (async () => { for (const ev of events) await state.handle(ev).catch((e) => console.error('Orda waiter error:', e && e.stack || e)); })();
-  if (waitUntil) { waitUntil(work); return res.status(200).send('ok'); }
-  await work;
+  // Reply to the customer first, then answer Meta. (Work left for after the answer can be paused by the
+  // server and come out late; if Meta sends a message twice meanwhile, the copy is skipped above.)
+  if (events.length && req.headers.host) await db.cmd('SET', 'orda:host', String(req.headers.host)).catch(() => {});
+  for (const ev of events) await state.handle(ev).catch((e) => console.error('Orda waiter error:', e && e.stack || e));
   return res.status(200).send('ok');
 };

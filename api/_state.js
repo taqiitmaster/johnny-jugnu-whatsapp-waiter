@@ -3,6 +3,7 @@
 const db = require('./_store');
 const { diff, apply } = require('../js/sync.js');
 const engine = require('./_engine');
+const vm = require('vm');
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.WA_GRAPH_VERSION || 'v25.0');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +38,36 @@ async function update(ops, seed) {
   } finally { await unlock('orda:lock:S'); }
 }
 
+// Makes every message fit WhatsApp's rules (required parts, lengths, no repeated buttons),
+// so WhatsApp never rejects one. Anything that can't be a button or list is sent as plain text.
+const cut = (s, n) => { s = String(s == null ? '' : s).trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function fit(p) {
+  if (!p || typeof p !== 'object') return null;
+  const text = (t) => (cut(t, 4096) ? { type: 'text', text: { body: cut(t, 4096), preview_url: false } } : null);
+  if (p.type === 'text') return text(p.text && p.text.body);
+  if (p.type === 'image') { const l = p.image && p.image.link; return /^https:\/\/[^\s]+$/.test(l || '') ? { type: 'image', image: { link: l, ...(cut(p.image.caption, 1024) ? { caption: cut(p.image.caption, 1024) } : {}) } } : null; }
+  if (p.type !== 'interactive' || !p.interactive) return null;
+  const i = p.interactive, a = i.action || {}, body = { text: cut(i.body && i.body.text, 1024) || '👇' };
+  if (i.type === 'location_request_message') return { type: 'interactive', interactive: { type: 'location_request_message', body, action: { name: 'send_location' } } };
+  const ids = new Set(), titles = new Set();
+  const once = (id, title) => { id = cut(id, 200); if (!id || !title || ids.has(id) || titles.has(title)) return false; ids.add(id); titles.add(title); return true; };
+  if (i.type === 'button') {
+    const buttons = [];
+    for (const b of a.buttons || []) { const t = cut(b.reply && b.reply.title, 20); if (buttons.length < 3 && once(b.reply && b.reply.id, t)) buttons.push({ type: 'reply', reply: { id: cut(b.reply.id, 200), title: t } }); }
+    return buttons.length ? { type: 'interactive', interactive: { type: 'button', body, action: { buttons } } } : text(body.text);
+  }
+  if (i.type === 'list') {
+    let left = 10;
+    const sections = (a.sections || []).map((s, k) => {
+      const rows = [];
+      for (const r of s.rows || []) { const t = cut(r.title, 24); if (left > 0 && once(r.id, t)) { rows.push({ id: cut(r.id, 200), title: t, ...(cut(r.description, 72) ? { description: cut(r.description, 72) } : {}) }); left--; } }
+      return { title: cut(s.title, 24) || 'Options ' + (k + 1), rows };
+    }).filter((s) => s.rows.length);
+    return sections.length ? { type: 'interactive', interactive: { type: 'list', body, action: { button: cut(a.button, 20) || 'Menu', sections } } } : text(body.text);
+  }
+  return text(body.text);
+}
+
 async function graph(body) {
   const r = await fetch(GRAPH + '/' + process.env.WA_PHONE_ID + '/messages', {
     method: 'POST',
@@ -52,6 +83,11 @@ async function graph(body) {
 }
 const typing = (id) => process.env.WA_TOKEN && graph({ status: 'read', message_id: id, typing_indicator: { type: 'text' } }).catch(() => {});
 
+// The site's own address, for links to the menu pictures.
+async function siteUrl() {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || (await db.cmd('GET', 'orda:host').catch(() => '')) || '';
+  return host ? 'https://' + String(host).replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
+}
 // Sends every new reply in a WhatsApp chat (the waiter's, the kitchen's updates, the manager's own) once.
 async function flush(s) {
   if (!process.env.WA_TOKEN || !process.env.WA_PHONE_ID) return s;
@@ -63,9 +99,9 @@ async function flush(s) {
       if (m.from === 'cust' || m.sent || m.waErr || !m.id || (m.t || 0) < Date.now() - 6 * 3600e3) continue;
       if ((await db.cmd('SET', 'orda:out:' + m.id, '1', 'NX', 'EX', 172800)) !== 'OK') continue; // another run sent it
       if (!(await db.cmd('GET', 'orda:window:' + p))) { ops.push({ p: ['convos', p, 'msgs', '#' + m.id, 'waErr'], v: 'Customer has not messaged in the last 24 hours' }); continue; }
-      if (!ctx) { ctx = engine.create(p); engine.setS(ctx, s); }
+      if (!ctx) { ctx = engine.create(p); engine.setS(ctx, s); ctx.ORDA_BASE = await siteUrl(); }
       let err = '';
-      for (const payload of ctx.ORDA_WA.toPayloads(m, p)) {
+      for (const payload of ctx.ORDA_WA.toPayloads(m, p).map(fit).filter(Boolean)) {
         let r;
         for (const wait of [0, 1500, 4000]) {
           if (wait) await sleep(wait);
@@ -92,9 +128,12 @@ async function handle(ev) {
     if (!(c && c.paused)) typing(ev.id);
     await ctx.ORDA_WA.handle(ev);
     const after = engine.getS(ctx);
+    const aiErr = vm.runInContext('lastErr', ctx), aiUsed = vm.runInContext('lastBrain', ctx);
+    if (aiErr) { console.error('Orda AI did not answer:', aiErr); after.aiIssue = { t: Date.now(), err: String(aiErr).slice(0, 200) }; }
+    else if (aiUsed && aiUsed !== 'Backup brain') delete after.aiIssue;
     const s = await update(diff(before, clone(after)), before);
     await flush(s);
   } finally { await unlock(key); }
 }
 
-module.exports = { load, update, flush, handle, lock, unlock };
+module.exports = { load, update, flush, handle, lock, unlock, fit };

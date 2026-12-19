@@ -19,6 +19,7 @@ const BASE_ITEMS=[
  {id:'water',cat:'drinks',name:'Water',price:60},
  {id:'coke',cat:'drinks',name:'Coke',price:200},
  {id:'sprite',cat:'drinks',name:'Sprite',price:200}];
+const SAUCE_UR={jalapeno:'halki teekhi, fresh jalapeño',chipotle:'spicy, smoky chili',atomic:'sab se teekhi, hari mirch wali',garlic:'creamy, garlic ka zabardast taste',greek:'thori meethi, honey mustard',mushroom:'creamy aur savoury'};
 const SAUCES=[{id:'jalapeno',n:'Jalapeño',h:1,d:'tangy with a mild chili kick'},{id:'chipotle',n:'Chipotle',h:2,d:'spicy, rich smoky chili'},{id:'atomic',n:'Atomic',h:3,d:'very spicy, intense green-chili heat'},{id:'garlic',n:'Garlic',h:0,d:'creamy with a bold garlic punch, most people love it'},{id:'greek',n:'Greek',h:0,d:'a little sweet, honey mustard'},{id:'mushroom',n:'Mushroom',h:0,d:'creamy and savoury'}];
 // Customers' favourite sauce pairs, used for one-tap suggestions and by the waiter.
 const COMBOS=[{s:['chipotle','garlic'],t:'⭐ Chipotle + Garlic',why:'most popular, a little spicy'},{s:['atomic','chipotle'],t:'🔥 Atomic + Chipotle',why:'for spice lovers'},{s:['garlic','greek'],t:'🍯 Garlic + Greek',why:'mild and a little sweet'},{s:['garlic','mushroom'],t:'🧄 Garlic + Mushroom',why:'creamy, no heat'}];
@@ -39,15 +40,23 @@ function servesArea(text){const t=' '+norm(text).replace(/\b(defence|defense)\b/
  return new RegExp(' ('+OTHER_AREAS+') ').test(t)?false:null}
 // A question rather than an answer? Questions always go to the AI waiter, never to a template.
 const isQ=raw=>/\?/.test(raw)||/\b(kya|kia|kitna|kitni|kitne|what|how|kab|kahan|kidhar|kaise|kese|kaisa|kaisi|kesa|which|kon|kaun|konsa|kaunsa|why|kyun|kyon|can you|do you|does|is it|are you|hoti|hogi|milega|milegi|mil jaye)\b/.test(norm(raw));
-function noDelivery(c,area){return{type:'text',text:L(c,`Maazrat 🙏 ${area?area+' mein':'Is area mein'} abhi delivery nahi hoti. Hum ${areasOf()} mein deliver karte hain.\nAap takeaway ya dine-in kar sakte hain (${INFO.loc}), ya kisi aur address pe mangwa lein 📍`,`Sorry 🙏 we don’t deliver to ${area||'that area'} yet. We deliver to ${areasOf()}.\nYou can pick it up or dine in (${INFO.loc}), or send another address 📍`),buttons:[{id:'type:takeaway',t:'🥡 Takeaway'},{id:'type:dinein',t:'🍽 Dine-in'}]}}
+function noDelivery(c,area){return{type:'text',text:L(c,`Maazrat 🙏 ${area?area+' mein':'Is area mein'} abhi delivery nahi hoti. Hum ${areasOf()} mein deliver karte hain.\nAap takeaway kar sakte hain (${INFO.loc}), ya kisi aur address pe mangwa lein 📍`,`Sorry 🙏 we don’t deliver to ${area||'that area'} yet. We deliver to ${areasOf()}.\nYou can pick it up (${INFO.loc}), or send another address 📍`),buttons:[{id:'type:takeaway',t:'🥡 Takeaway'}]}}
 // Burgers, wraps and No Bun items must have exactly 2 sauces.
 const reqS=it=>it&&['burgers','wraps','nobun'].includes(it.cat)?2:0;
-const needsSauce=l=>{const it=item(l.item);return reqS(it)&&(l.sauces||[]).length<reqS(it)};
+// Burgers, wraps and No Bun: at least 1 sauce is required (up to 2 free). The order can't go ahead without it.
+const needsSauce=l=>{const it=item(l.item);return reqS(it)&&!(l.sauces||[]).length};
 const sauceNames=l=>(l.sauces||[]).map(x=>(SAUCES.find(y=>y.id===x)||{}).n).filter(Boolean).join(' + ');
-function saucePrompt(c,l){const it=item(l.item),have=(l.sauces||[]).length;
- if(have){const pt=PARTNER[l.sauces[0]],pn=(SAUCES.find(x=>x.id===pt)||{}).n;return{type:'text',text:L(c,`${it.name}: *${sauceNames(l)}* ✅ Ek aur sauce select karein. *${sauceNames(l)} + ${pn}* bohat pasand kiya jata hai 👌`,`${it.name}: *${sauceNames(l)}* ✅ Pick one more. *${sauceNames(l)} + ${pn}* is a customer favourite 👌`),buttons:[{id:'combo:'+l.id+'|'+pt,t:'＋ '+pn},{id:'edit:'+l.id,t:L(c,'🥫 Koi aur sauce','🥫 Other sauce')}]}}
- return{type:'text',text:L(c,`${it.name} ke saath *2 sauces* free 👇\n🌶🌶🌶 Atomic (bohat teekhi) · 🌶🌶 Chipotle (spicy) · 🌶 Jalapeño (halki)\nGarlic (creamy, sab ki favourite) · Greek (thori meethi) · Mushroom (creamy)\nLog sab se zyada *Chipotle + Garlic* lete hain, aur teekha pasand ho to *Atomic + Chipotle* 🔥`,`Pick *2 free sauces* for your ${it.name} 👇\n🌶🌶🌶 Atomic (very spicy) · 🌶🌶 Chipotle (spicy) · 🌶 Jalapeño (mild)\nGarlic (creamy, everyone’s favourite) · Greek (a little sweet) · Mushroom (creamy)\nMost people pick *Chipotle + Garlic*; spice lovers go *Atomic + Chipotle* 🔥`),buttons:[{id:'combo:'+l.id+'|chipotle+garlic',t:'⭐ Chipotle + Garlic'},{id:'combo:'+l.id+'|atomic+chipotle',t:'🔥 Atomic + Chipotle'},{id:'edit:'+l.id,t:L(c,'🥫 Apni pasand','🥫 Choose my own')}]}}
-function sauceDone(c,l){const nx=c.cart.find(needsSauce);return[{type:'text',text:L(c,`Zabardast choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`,`Great choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`)},nx?saucePrompt(c,nx):Object.assign(cartCard(c),{buttons:[{id:'more',t:L(c,'➕ Aur add karein','➕ Add more')},{id:'checkout',t:'✅ Checkout'}]})]}
+// Sauces are chosen by typing their names (no buttons): every sauce listed, the popular ones marked.
+function sauceLines(c,skip){return SAUCES.filter(s=>!(skip||[]).includes(s.id)).map(s=>'• *'+s.n+'*'+(s.h?' '+'🌶'.repeat(s.h):'')+' – '+(L(c,SAUCE_UR[s.id],s.d))+(['chipotle','atomic','garlic'].includes(s.id)?L(c,' ⭐ Popular',' ⭐ Popular'):'')).join('\n')}
+function saucePrompt(c,l,head){const it=item(l.item),have=l.sauces||[],max=reqS(it)||it.sauces||1;
+ if(have.length)return{type:'text',text:L(c,`${it.name}: *${sauceNames(l)}* ✅\nAb doosri sauce ka naam likh dein 👇\n${sauceLines(c,have)}`,`${it.name}: *${sauceNames(l)}* ✅\nNow type your second sauce 👇\n${sauceLines(c,have)}`)};
+ return{type:'text',text:(head?head+'\n':'')+L(c,(reqS(it)?L(c,`${it.name} ke saath *1 ya 2 sauces free* hain. Konsi chahiye? 👇\n${sauceLines(c)}\n\nNaam likh dein, jaise: *Chipotle aur Garlic*`,`Your ${it.name} comes with *1 or 2 free sauces*. Which ones? 👇\n${sauceLines(c)}\n\nJust type the names, e.g. *Chipotle and Garlic*`):L(c,`${it.name} ke saath *${max} sauce${max>1?'s':''} free* ${max>1?'hain':'hai'}. Konsi chahiye? 👇\n${sauceLines(c)}`,`Your ${it.name} comes with *${max} free sauce${max>1?'s':''}*. Which? 👇\n${sauceLines(c)}`)))}}
+// After the sauces: one message with the cart and the next steps.
+function cartMsg(c,head){const m=cartCard(c),btns=[{id:'more',t:L(c,'➕ Aur add karein','➕ Add more')},{id:'checkout',t:'✅ Checkout'}];
+ if(head)m.title=head+'\n\n'+m.title;
+ if(!c.upsold&&c.cart.some(l=>item(l.item)?.meal&&!l.meal)){c.upsold=true;btns.unshift({id:'meal',t:L(c,'🍟 Meal bana dein','🍟 Make it a meal')})}
+ return Object.assign(m,{buttons:btns})}
+function sauceDone(c,l){const nx=c.cart.find(needsSauce);const head=L(c,`Zabardast choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`,`Great choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`);return nx?[saucePrompt(c,nx,head)]:[cartMsg(c,head)]}
 
 /* ================= HELPERS ================= */
 const $=s=>document.querySelector(s);
@@ -56,11 +65,11 @@ const rs=n=>'Rs '+Math.round(n).toLocaleString('en-US');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-const okImg=s=>/^data:image\/|^\/api\/img\?id=\w+$/.test(s||'');
+const okImg=s=>/^data:image\/|^\/api\/img\?id=\w+$|^\/img\/menu-\d\.jpg$/.test(s||'');
 const waFmt=s=>esc(s).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g,'$1<i>$2</i>');
 // Browsers slow normal timers in a background tab to once a minute. This one runs in a worker, so replies stay instant.
 const later=(()=>{try{const w=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])']))),f={};let n=0;w.onmessage=e=>{const g=f[e.data];delete f[e.data];if(g)g()};return(g,ms)=>{f[++n]=g;w.postMessage([n,ms|0])}}catch(e){return setTimeout}})();
-const norm=s=>String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9\u0600-\u06ff\s]/g,' ').replace(/\s+/g,' ').trim();
+const norm=s=>String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9\u0600-\u06ff\s]/g,' ').replace(/\s+/g,' ').trim().replace(/\b(dilevery|delivry|dlivery|delivary|dilivery|delevery|deliveri|dilvery|delvery|dilevry)\b/g,'delivery').replace(/\b(prise|pryce)\b/g,'price').replace(/\b(charjes|chargez)\b/g,'charges');
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ================= STATE ================= */
@@ -90,7 +99,7 @@ const syncToken=()=>{if(SCREEN==='server')return '';for(const r of ['manager','o
 const syncCall=body=>fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:syncToken(),...body})}).then(r=>r.json());
 function syncIn(r){if(!r||!r.ok||!r.s||r.v<sync.v)return;sync.v=r.v;sync.base=JSON.parse(JSON.stringify(r.s));if(!sync.busy)receive({from:'server',v:S.v+1,s:r.s})}
 async function syncPush(){if(!sync.base||!syncToken())return;const ops=OrdaSync.diff(sync.base,S);if(!ops.length)return;const prev=sync.base;sync.base=JSON.parse(JSON.stringify(S));sync.busy++;let r=null;try{r=await syncCall({action:'push',ops})}catch(e){}sync.busy--;if(r&&r.ok)syncIn(r);else sync.base=prev}
-async function syncPull(){try{if(syncToken()&&!sync.busy){const r=await syncCall({action:'pull',v:sync.v});if(r.empty){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';syncIn(await syncCall({action:'seed',s}))}else syncIn(r)}}catch(e){}later(syncPull,document.hidden?20000:3000)}
+async function syncPull(){try{if(syncToken()&&!sync.busy){const r=await syncCall({action:'pull',v:sync.v});if(r.empty){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';syncIn(await syncCall({action:'seed',s}))}else syncIn(r)}}catch(e){}later(syncPull,!syncToken()?500:document.hidden?20000:3000)}
 if(SCREEN!=='server')later(syncPull,200);
 
 /* sample history: generated, never stored */
@@ -113,7 +122,7 @@ function genHist(){
    const items=[];const m=1+(r()<.45?1:0)+(r()<.15?1:0);let total=0;
    for(let j=0;j<m;j++){const id=pick(),it=BASE_ITEMS.find(i=>i.id===id),q=r()<.2?2:1;let p=it.sizes?(r()<.5?it.sizes.smol:it.sizes.large):it.price;if(it.meal&&r()<.4)p+=MEAL_P;if(r()<.3)p+=70;total+=p*q;items.push([id,q])}
    if(r()<.35){items.push(['coke',1]);total+=200}
-   const typ=r()<.55?'delivery':r()<.55?'takeaway':'dinein';if(typ==='delivery'&&total<3000)total+=150;
+   const typ=r()<.6?'delivery':'takeaway';if(typ==='delivery'&&total<3000)total+=150;
    const online=r()<.48,c=cust[Math.floor(r()*cust.length)];
    out.push({t,total:online?Math.round(total/1.16*1.08):total,type:typ,online,items,cust:c,rating:r()<.3?(r()<.82?5:r()<.6?4:2):0});
   }}
@@ -147,7 +156,7 @@ function detectLang(c,text){if(/[\u0600-\u06ff]/.test(text)){c.lang='ur';return}
 
 /* ---------- canned message builders ---------- */
 function cartCard(c,title){const T=totals(c);return{type:'cart',title:title||L(c,'🛒 Aapka order','🛒 Your order'),lines:c.cart.map(l=>({...lineLabel(l),p:linePrice(l)})),T,showPay:false}}
-function menuMsgs(p){const c=convo(p);return[{type:'text',menu:true,sp:'',text:L(c,'Hamara menu neeche list mein hai 👇 Har burger aur wrap ke saath *2 sauces free*. List se select karein, ya seedha likh dein (jaise "2 wehshi burger garlic sauce").','Our menu is in the list below 👇 Every burger and wrap comes with *2 free sauces*. Pick from the list, or just type your order (e.g. "2 wehshi burgers with garlic sauce").'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]}
+function menuMsgs(p){const c=convo(p);return[{type:'text',menu:true,sp:'',text:L(c,'Hamara menu neeche list mein hai 👇 Har burger aur wrap ke saath *1–2 sauces free*. List se select karein, ya seedha likh dein (jaise "2 wehshi burger garlic sauce").','Our menu is in the list below 👇 Every burger and wrap comes with *1–2 free sauces*. Pick from the list, or just type your order (e.g. "2 wehshi burgers with garlic sauce").'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]}
 function bestSellers(n=3){const cnt={};for(const o of HIST.slice(-600))for(const [id,q] of o.items)if(item(id)&&item(id).cat!=='drinks')cnt[id]=(cnt[id]||0)+q;return Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(id=>avail(item(id))).slice(0,n)}
 function addedFollowups(p,lines){
  const c=convo(p),out=[];const txt=L(c,'Ji bilkul, add kar diya ✅','Sure, added ✅')+'\n'+lines.map(l=>'• '+lineLabel(l,true)+((l.sauces||[]).length?' – '+l.sauces.map(x=>SAUCES.find(y=>y.id===x).n).join(' + '):'')).join('\n');
@@ -167,7 +176,7 @@ function advanceCheckout(p){
  const c=convo(p),out=[];
  if(!c.cart.length){out.push({type:'text',text:L(c,'Abhi cart khaali hai 🙂 Kya order karenge?','Your cart is empty 🙂 What would you like?'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')}]});return out}
  const ns=c.cart.find(needsSauce);if(ns){c.stage='browse';c._sb=true;out.push(saucePrompt(c,ns));return out}
- if(!c.orderType){c.stage='type';out.push({type:'text',text:L(c,'Order kaise chahiye?','How would you like your order?'),buttons:[{id:'type:delivery',t:'🛵 Delivery'},{id:'type:takeaway',t:'🥡 Takeaway'},{id:'type:dinein',t:'🍽 Dine-in'}]});return out}
+ if(!c.orderType){c.stage='type';out.push({type:'text',text:L(c,'Order kaise chahiye?','How would you like your order?'),buttons:[{id:'type:delivery',t:'🛵 Delivery'},{id:'type:takeaway',t:'🥡 Takeaway'}]});return out}
  if(c.orderType==='delivery'&&!c.address){c.stage='address';out.push({type:'text',text:L(c,'Delivery address bhej dein (area aur ghar no.), ya location share kar dein 📍',' Please send your delivery address (area + house no.), or share your location 📍').trim(),buttons:[{id:'loc',t:'📍 Share location'}]});return out}
  if(c.orderType==='dinein'&&!c.table){c.stage='table';out.push({type:'text',text:L(c,'Aap konsi table pe hain? Table number bata dein.','Which table are you at? Send the table number.')});return out}
  if(!c.pay){c.stage='payment';const T=totals(c);const card=cartCard(c,L(c,'🧾 Order summary','🧾 Order summary'));card.showPay=true;out.push(card);
@@ -226,7 +235,7 @@ function staffBtns(c){return[{id:'staffyes',t:L(c,'Haan, connect karein','Yes, c
 
 /* ================= OFFLINE BRAIN ================= */
 const ALIAS=[['filletmax',['fillet pro max','fillet promax','filet pro max','fillet no bun','fillet bina bun']],['wehshimax',['wehshi pro max','wehshi promax','wahshi pro max','wehshi no bun','wehshi bina bun']],['nuggmeal',['nugg meal','nugget meal','nuggets meal','nug meal']],['nuggwrap',['nugg wrap','nugget wrap','nuggets wrap','nug wrap']],['tortilla',['tortilla wrap','tortila wrap','tortilla','tortila']],['fillet',['fillet burger','filet burger','fillet','filet','fillay']],['wehshi',['wehshi burger','wahshi burger','wehshi','wahshi','vehshi','wehshy','wehshii']],['crispywings',['crispy wings','crispy wing']],['gochu',['gochu wings','gochu']],['raminuggs',['rami nuggs','rami nuggets','rami nugget','rami nugs']],['ramiwings',['rami wings','rami wing','rami']],['tanji',['tanji wings','tanji']],['balti',['balti','bucket']],['nuggs',['nuggs','nuggets','nugget','nugs']],['coke',['coke','cola','coca cola']],['sprite',['sprite','7up']],['water',['water','pani','paani']]];
-const SAL=[['greek',['greek','honey mustard']],['jalapeno',['jalapeno sauce','jalapeno']],['chipotle',['chipotle','chipotlay']],['atomic',['atomic']],['garlic',['garlic','lehsan']],['mushroom',['mushroom sauce','mushroom']]];
+const SAL=[['greek',['greek','greak','grek','honey mustard']],['jalapeno',['jalapeno sauce','jalapeno','jalapeo','jalepeno','jalapino','halapeno','jalapenu']],['chipotle',['chipotle','chipotlay','chiptole','chipotel','chipottle','shipotle','chipotly']],['atomic',['atomic','atomik','atomc']],['garlic',['garlic','garlik','garlick','lehsan','lahsan']],['mushroom',['mushroom sauce','mushroom','mashroom','mushrom','mushroon']]];
 const AAL=[['patty',['double patty','extra patty','2 patty']],['cheese',['extra cheese','cheese','cheez']],['pickles',['pickles','pickle','achar']],['corn',['sweet corn','corn','makai']],['shrooms',['extra mushroom','shrooms','mushrooms']],['jal',['extra jalapeno','jalapenos']],['dip',['sauce dip','extra dip','dip']]];
 const NUM={ek:1,aik:1,one:1,a:1,an:1,do:2,two:2,teen:3,three:3,char:4,chaar:4,four:4,panch:5,paanch:5,five:5,che:6,chay:6,six:6};
 

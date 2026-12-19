@@ -22,6 +22,10 @@
 
   // The whole menu in one list (WhatsApp shows at most 10 rows): small categories in full, the rest as one row each.
   const itemRow = (i) => ({ id: 'wa_item:' + i.id, title: (i.isNew ? '✨ ' : '') + i.name, description: (i.sizes ? 'Smol ' + rs(base(i, 'smol')) + ' / Large ' + rs(base(i, 'large')) : rs(base(i))) + (offOf(i) ? ' · ' + offOf(i) + '% off' : '') + (i.desc ? ' · ' + i.desc : '') });
+  // The menu is sent as the restaurant's own menu pictures, nothing else.
+  const MENU_PICS = ['/img/menu-1.jpg', '/img/menu-2.jpg', '/img/menu-3.jpg'];
+  const menuPics = () => MENU_PICS.map((img) => ({ type: 'image', img, text: '' }));
+  const askMore = (c) => ({ type: 'text', text: L(c, 'Bataiye aur kya add karoon? 😊', 'What else can I add? 😊'), buttons: [{ id: 'wa_menu', t: '📋 Menu' }] });
   function menuCategories(c, text, keep = 0) {
     const cats = CATS.map((cat) => ({ cat, its: menuItems().filter((i) => i.cat === cat.id && avail(i)) })).filter((x) => x.its.length);
     let left = 10 - keep; const sections = [], more = [];
@@ -42,39 +46,9 @@
     if (!it || !avail(it)) { botMsgs(p, [{ type: 'text', text: L(c, 'Maazrat, ye item abhi available nahi 🙏', 'Sorry, that item isn’t available right now 🙏'), buttons: [{ id: 'list', t: '📋 Menu' }] }]); return; }
     const l = { id: uid(), item: id, qty: 1, size: it.sizes ? (size || 'smol') : undefined, sauces: [], addons: [], meal: false, season: 'plain', drink: 'coke', upsize: false, variant: it.variants ? it.variants[0] : undefined, note: '' };
     c.cart.push(l); c.stage = 'browse'; c.pay = null; commit();
-    if (it.sauces) return botMsgs(p, [sauceList(c, l)]);
-    botMsgs(p, [cartMsg(c, L(c, `✅ *${it.name}* add ho gaya!`, `✅ *${it.name}* added!`))]);
-  }
-  // Sauce 1 (with the two favourite pairs on top), then sauce 2, each one tap.
-  const PAIRS = [['chipotle', 'garlic', '⭐ '], ['atomic', 'chipotle', '🔥 '], ['atomic', 'garlic'], ['garlic', 'greek'], ['chipotle', 'jalapeno'], ['garlic', 'mushroom'], ['jalapeno', 'garlic'], ['chipotle', 'mushroom'], ['greek', 'mushroom']];
-  const sauce = (id) => SAUCES.find((s) => s.id === id);
-  function sauceList(c, l, single) {
-    const it = item(l.item), have = l.sauces || [], req = reqS(it), max = req || it.sauces || 1, pt = have.length ? PARTNER[have[0]] : '';
-    if (req === 2 && !have.length && !single) {
-      const rows = PAIRS.map(([a, b, e]) => ({ id: 'combo:' + l.id + '|' + a + '+' + b, title: (e || '') + sauce(a).n + ' + ' + sauce(b).n, description: short(sauce(a).d + ' + ' + sauce(b).d, 72) }));
-      rows.push({ id: 'wa_pick:' + l.id, title: L(c, '🥫 Koi aur jodi', '🥫 Another mix'), description: L(c, 'Dono sauces khud chunein', 'Pick both sauces yourself') });
-      return { type: 'text', text: L(c, `✅ *${it.name}* add ho gaya!\nIs ke saath *2 sauces free* hain. Neeche se apni sauce jodi chun lein 👇\nSab se zyada pasand: *Chipotle + Garlic* ⭐`, `✅ *${it.name}* added!\nIt comes with *2 free sauces*. Pick your pair below 👇\nMost popular: *Chipotle + Garlic* ⭐`), waList: { button: L(c, '🥫 Sauce chunein', '🥫 Pick sauces'), sections: [{ title: L(c, 'Sauce jodi (free)', 'Sauce pairs (free)'), rows }] } };
-    }
-    const rows = [];
-    SAUCES.filter((s) => !have.includes(s.id)).sort((a, b) => (b.id === pt) - (a.id === pt))
-      .forEach((s) => rows.push({ id: 'wa_sauce:' + l.id + '|' + s.id, title: (s.id === pt ? '⭐ ' : '') + s.n + (s.h ? ' ' + '🌶'.repeat(s.h) : ''), description: s.d }));
-    if (!req) rows.push({ id: 'nosauce:' + l.id, title: have.length ? L(c, '✅ Bas, itne kaafi', '✅ That’s enough') : L(c, 'Bina sauce', 'No sauce') });
-    const n = `(${have.length + 1}/${max})`;
-    const text = have.length ? L(c, `${it.name}: *${sauceNames(l)}* ✅\nAb agla sauce select karein ${n} 👇`, `${it.name}: *${sauceNames(l)}* ✅\nNow pick the next sauce ${n} 👇`)
-      : L(c, `✅ *${it.name}* add ho gaya!\n${req ? `Is ke saath *${max} sauces free* hain. Pehla sauce select karein ${n} 👇\nLog sab se zyada *Chipotle + Garlic* lete hain 🔥` : 'Konsa sauce? (free) 👇'}`, `✅ *${it.name}* added!\n${req ? `It comes with *${max} free sauces*. Pick the first one ${n} 👇\nMost people pick *Chipotle + Garlic* 🔥` : 'Which sauce? (free) 👇'}`);
-    return { type: 'text', text, waList: { button: '🥫 Sauces', sections: [{ title: 'Sauces (free)', rows }] } };
-  }
-  function cartMsg(c, head) {
-    const m = cartCard(c), btns = [{ id: 'more', t: '➕ Add more' }, { id: 'checkout', t: '✅ Checkout' }];
-    if (head) m.title = head + '\n\n' + m.title;
-    if (!c.upsold && c.cart.some((l) => item(l.item)?.meal && !l.meal)) { c.upsold = true; btns.unshift({ id: 'meal', t: '🍟 Make it a meal' }); }
-    return Object.assign(m, { buttons: btns });
-  }
-  // After a sauce choice: the next item that still needs sauces, or the cart.
-  function afterSauce(p, l) {
-    const c = convo(p), nx = c.cart.find(needsSauce);
-    if (nx) return botMsgs(p, [sauceList(c, nx)]);
-    botMsgs(p, [cartMsg(c, l && l.sauces.length ? L(c, `Zabardast choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`, `Great choice 👌 ${item(l.item).name}: *${sauceNames(l)}*`) : '')]);
+    const head = L(c, `✅ *${it.name}* add ho gaya!`, `✅ *${it.name}* added!`);
+    if (needsSauce(l)) return botMsgs(p, [saucePrompt(c, l, head)]);
+    botMsgs(p, [cartMsg(c, head + (it.sauces ? L(c, `\nIs ke saath ${it.sauces > 1 ? 'up to ' + it.sauces + ' sauces' : '1 sauce'} free hai, chahiye to naam likh dein (jaise *Garlic*).`, `\nIt comes with ${it.sauces > 1 ? 'up to ' + it.sauces + ' free sauces' : '1 free sauce'}: just type the name (e.g. *Garlic*).`) : ''))]);
   }
   function cartEditList(c) {
     return { type: 'text', text: L(c, 'Kya hatana hai? 👇', 'What should I remove? 👇'), waList: { button: 'Edit order', sections: [{ title: 'Your order', rows: [...c.cart.map((l) => ({ id: 'wa_rm:' + l.id, title: ('Remove ' + item(l.item).name), description: lineLabel(l, true) })), { id: 'wa_menu', title: '➕ Add more', description: 'Open the menu' }] }] } };
@@ -86,7 +60,8 @@
     const local = ['wa_menu', 'list', 'more', 'wa_cat', 'wa_item', 'item', 'wa_size', 'edit', 'wa_sauce', 'wa_pick', 'combo', 'nosauce', 'editcart', 'wa_rm', 'loc', 'attach'];
     if (!local.includes(k)) { onButton(p, { id, t: title }); return; }
     if (!custSays(p, title)) return;
-    if (k === 'wa_menu' || k === 'list' || k === 'more') return botMsgs(p, [menuCategories(c)]);
+    if (k === 'wa_menu' || k === 'list') return botMsgs(p, menuPics());
+    if (k === 'more') return botMsgs(p, [askMore(c)]);
     if (k === 'wa_cat') return botMsgs(p, [menuItemsOf(c, arg)]);
     if (k === 'wa_item' || k === 'item') {
       const it = item(arg);
@@ -94,24 +69,12 @@
       return addLine(p, arg);
     }
     if (k === 'wa_size') { const [iid, size] = arg.split('|'); return addLine(p, iid, size); }
-    if (k === 'edit') { const l = c.cart.find((x) => x.id === arg); if (l) return botMsgs(p, [sauceList(c, l)]); return; }
-    if (k === 'wa_sauce') {
-      const [lid, sid] = arg.split('|'); const l = c.cart.find((x) => x.id === lid); if (!l) return;
-      const max = reqS(item(l.item)) || item(l.item).sauces || 1;
-      if (!l.sauces.includes(sid) && l.sauces.length < max) l.sauces.push(sid);
-      commit();
-      return l.sauces.length < max ? botMsgs(p, [sauceList(c, l)]) : afterSauce(p, l);
+    if (['edit', 'wa_sauce', 'wa_pick', 'combo', 'nosauce'].includes(k)) {
+      const l = c.cart.find((x) => x.id === String(arg).split('|')[0]);
+      return l && (needsSauce(l) ? botMsgs(p, [saucePrompt(c, l)]) : botMsgs(p, sauceDone(c, l)));
     }
-    if (k === 'wa_pick') { const l = c.cart.find((x) => x.id === arg); return l && botMsgs(p, [sauceList(c, l, true)]); }
-    if (k === 'combo' || k === 'nosauce') {
-      const [lid, ss] = arg.split('|'); const l = c.cart.find((x) => x.id === lid); if (!l) return;
-      if (k === 'combo') l.sauces = [...new Set([...l.sauces, ...ss.split('+')])].slice(0, reqS(item(l.item)) || 2);
-      else if (!l.sauces.length) l.noSauce = true;
-      commit();
-      return needsSauce(l) ? botMsgs(p, [sauceList(c, l)]) : afterSauce(p, l);
-    }
-    if (k === 'editcart') { c.stage = 'browse'; c.pay = null; commit(); return botMsgs(p, [c.cart.length ? cartEditList(c) : menuCategories(c)]); }
-    if (k === 'wa_rm') { c.cart = c.cart.filter((l) => l.id !== arg); commit(); return botMsgs(p, [c.cart.length ? cartMsg(c) : menuCategories(c)]); }
+    if (k === 'editcart') { c.stage = 'browse'; c.pay = null; commit(); return botMsgs(p, c.cart.length ? [cartEditList(c)] : menuPics()); }
+    if (k === 'wa_rm') { c.cart = c.cart.filter((l) => l.id !== arg); commit(); return botMsgs(p, [c.cart.length ? cartMsg(c) : askMore(c)]); }
     if (k === 'loc') return botMsgs(p, [{ type: 'text', text: L(c, '📎 → *Location* dabayein aur apni location bhej dein, ya ghar ka address likh dein 📍', 'Tap 📎 → *Location* to send your location, or type your address 📍') }]);
     if (k === 'attach') return botMsgs(p, [{ type: 'text', text: L(c, 'Payment ka screenshot yahin bhej dein 📸 (📎 → Gallery)', 'Send the payment screenshot right here 📸 (📎 → Gallery)') }]);
   }
@@ -149,18 +112,16 @@
     const body = m.type === 'cart' ? cartText(m) : String(m.text || '').trim();
     const ids = (m.buttons || []).map((b) => b.id);
     if (ids.includes('loc')) return [{ type: 'interactive', interactive: { type: 'location_request_message', body: { text: short(body, 1024) } } }];
-    if (ids.includes('list') && ids.every((i) => i === 'list' || i === 'reco')) {
-      const mm = menuCategories(convo(p), body, ids.includes('reco') ? 1 : 0);
-      if (ids.includes('reco')) mm.waList.sections.push({ title: '⭐', rows: [{ id: 'reco', title: '⭐ Best sellers', description: L(convo(p), 'Sab se zyada pasand kiye jane wale', 'Our most popular picks') }] });
-      return toPayloads(mm, p);
-    }
+    const pic = (img, caption) => ({ type: 'image', image: { link: (window.ORDA_BASE || '') + img, ...(caption ? { caption: short(caption, 1024) } : {}) } });
+    if (m.menu) return MENU_PICS.map((img) => pic(img));
+    if (m.type === 'image' && m.from !== 'cust' && /^\/img\//.test(m.img || '')) return [pic(m.img, m.text)];
     if (m.type === 'image') return m.from === 'cust' ? [] : [{ type: 'text', text: { body: body || '📷' } }];
     if (m.waList) {
       return [{ type: 'interactive', interactive: { type: 'list', body: { text: short(body, 1024) || '👇' }, action: { button: m.waList.button, sections: m.waList.sections.map((s) => ({ title: s.title, rows: s.rows.map((r) => ({ id: r.id, title: short(r.title, 24), description: short(r.description, 72) })) })) } } }];
     }
     // WhatsApp refuses a message whose buttons share an id or a title (error 131009), so keep each one unique.
     const ids2 = {}, titles = {};
-    const btns = (m.buttons || []).map((b, i) => ({ id: ['list', 'more'].includes(b.id) ? 'wa_menu' : b.id, t: btnTitle(b) }))
+    const btns = (m.buttons || []).map((b, i) => ({ id: b.id === 'list' ? 'wa_menu' : b.id, t: btnTitle(b) }))
       .filter((b) => !titles[short(b.t, 20)] && (titles[short(b.t, 20)] = 1))
       .map((b, i) => { if (ids2[b.id]) b.id += ':' + i; ids2[b.id] = 1; return b; });
     if (!btns.length) return body ? [{ type: 'text', text: { body } }] : [];

@@ -5,8 +5,5 @@
   "description": "Orda: AI waiter on WhatsApp. Concept demo with customer chat, kitchen screen and owner dashboard.",
   "engines": {
     "node": ">=18"
-  },
-  "dependencies": {
-    "@vercel/functions": "^4.0.5"
   }
 }
