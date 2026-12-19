@@ -7,7 +7,8 @@
   const btn = document.getElementById('waBtn');
   if (!btn) return;
 
-  const BRIDGE = 'b' + Math.random().toString(36).slice(2, 10);
+  // Same id after a refresh (per tab), so a refreshed Manager doesn't block itself.
+  const BRIDGE = (() => { try { return sessionStorage.getItem('orda.bridge') || (sessionStorage.setItem('orda.bridge', 'b' + Math.random().toString(36).slice(2, 10)), sessionStorage.getItem('orda.bridge')); } catch (e) { return 'b' + Math.random().toString(36).slice(2, 10); } })();
   const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const token = () => { try { return localStorage.getItem('orda.session.manager') || ''; } catch (e) { return ''; } };
@@ -225,12 +226,15 @@
   }
 
   // ---------------- on / off ----------------
+  // Closing or refreshing the page frees Live WhatsApp straight away for another screen.
+  addEventListener('pagehide', () => { if (on) try { navigator.sendBeacon('/api/bridge', new Blob([JSON.stringify({ action: 'stop', token: token(), bridge: BRIDGE })], { type: 'application/json' })); } catch (e) {} });
   async function tick(me) {
     if (!on || me !== run) return;
     try {
       const r = await api('pull');
-      if (r.ok) { if (btn.dataset.state !== 'on' && !fails) setBtn('on'); for (const ev of r.events || []) handle(ev); }
-      else { setBtn('err', r.error); if (r.busy || /sign in/i.test(r.error || '')) { toast(r.error); stop(); return; } }
+      if (r.ok) { if ((btn.dataset.state !== 'on' || /Standby/.test(btn.textContent)) && !fails) setBtn('on'); for (const ev of r.events || []) handle(ev); }
+      else if (r.busy) { btn.textContent = '🟡 Standby'; btn.title = 'Another screen is running Live WhatsApp. This one takes over by itself if that screen closes.'; }
+      else { setBtn('err', r.error); if (/sign in/i.test(r.error || '')) { toast(r.error); stop(); return; } }
     } catch (e) { setBtn('err', 'No internet connection'); }
     later(() => tick(me), 1500);
   }
