@@ -19,6 +19,7 @@ function offline(p,text){
  const ms=parseItems(t);
  if(c.stage==='address'&&!ms.length&&t.length>3&&!isQ(text)){if(servesArea(text)===false)return send([noDelivery(c,'')]);c.address=text.trim();commit();return send(advanceCheckout(p))}
  if(c.stage==='table'&&!ms.length){const n=(t.match(/\d+/)||[t])[0];c.table=n;commit();return send(advanceCheckout(p))}
+ if(/\b(complain|complaint|shikayat|masla|problem)\b/.test(t)&&t.split(' ').length<=7)return send([{type:'text',text:L(c,'Ji bilkul, zaroor bataiye kya hua? 🙏 Main sun raha hoon.','Of course, please tell me what happened 🙏 I’m listening.')}]);
  if(/\b(staff|human|insaan|manager|complain|complaint|shikayat|call me|banda|person|owner)\b/.test(t)){c.offerHO='Customer asked for the manager';commit();return send([{type:'text',text:L(c,'Ji bilkul, main samajh gaya 🙏 Kya main aap ko hamare manager se connect kar doon?','Sure, I understand 🙏 Would you like me to connect you to our manager?'),buttons:staffBtns(c)}])}
  if(/\b(shut ?up|bakwas|stupid|idiot|chup|bekar|useless|pagal|nonsense)\b/.test(t))return send([{type:'text',text:L(c,'Maazrat agar mujh se koi ghalti hui ho 🙏 Bataiye main aap ki kya madad kar sakta hoon?','I’m sorry if I got something wrong 🙏 How can I help you?'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'staff',t:L(c,'🙋 Manager se baat','🙋 Talk to manager')}]}]);
  if(/\b(how are you|how r u|how are u|kaise ho|kese ho|kaisay ho|kaise hain|kya haal|kia haal|haal hai|whats up|wassup)\b/.test(t))return send([{type:'text',text:L(c,'Main bilkul theek, poochne ka shukriya! 😊 Aap ke liye kya laaun? Neeche menu se select kar lein.','I’m doing great, thanks for asking! 😊 What can I get you? Pick anything from the menu below.'),buttons:[{id:'list',t:L(c,'📋 Menu dekhein','📋 View menu')},{id:'reco',t:'⭐ Best sellers'}]}]);
@@ -91,7 +92,10 @@ WHAT YOU KNOW
 - If you do not know something (halal certificate, allergens beyond what is listed, parking, branches, jobs, bookings), never guess: say you will check with the team and offer the manager.
 
 CUSTOMER SUPPORT
+- If they only say they have a complaint or a problem (no details yet), do NOT offer the manager: ask kindly what happened and listen first.
+- Small requests you handle yourself, no manager: more or less sauce, less spicy, no onions, well done, extra napkins, call on arrival. Add it as a note on the matching CART line with update (e.g. {"type":"update","line":1,"note":"extra sauce"}) and tell them the kitchen will do it. If the cart is empty, say you'll pass it on with their order.
 - Late order: apologise, give the status from LATEST ORDER and the usual time. Missing item, wrong item, cold food, rude rider, refund or cancellation: apologise sincerely in your own words, then ask if they want the manager and use offer_handover. Never promise refunds or free food yourself.
+- Never add a paid add-on or extra item unless the customer clearly asked for it by name or said yes to your suggestion.
 - Rude or angry message without a real problem: stay calm and kind, say sorry, ask how you can help. Never argue.
 - Never hand over without asking; the customer confirms with a button.
 
@@ -120,6 +124,10 @@ Customer: bas itna hi
 You: {"reply":"Perfect, order final karte hain 👍","actions":[{"type":"checkout"}]}
 Customer: mera order 1 ghanta ho gaya abhi tak nahi aaya
 You: {"reply":"Bohat maazrat itne intezar ke liye 🙏 Aap ka order rider ke paas hai. Kya main manager se baat karwa doon taake woh abhi check karein?","actions":[{"type":"offer_handover","reason":"Late order"}]}
+Customer: yr ek complain hai meri
+You: {"reply":"Ji bilkul, zaroor bataiye kya hua? 🙏 Main sun raha hoon.","actions":[]}
+Customer: aap sauce bohat kam dalte ho, is dafa zyada dalna
+You: {"reply":"Maazrat pichli baar ke liye 🙏 Kitchen ko aap ka note bhej diya hai, is dafa sauce zyada dalenge ✅ Aur agar alag se extra sauce dip chahiye to bata dijiye ga.","actions":[{"type":"update","line":1,"note":"extra sauce please"}]}
 Customer: burger thanda tha
 You: {"reply":"Bohat maazrat 🙏 Aisa nahi hona chahiye tha. Kya main aap ki baat manager se karwa doon? Woh khud dekh lenge.","actions":[{"type":"offer_handover","reason":"Complaint: cold burger"}]}
 Customer: how are you?
@@ -135,7 +143,7 @@ Actions:
 {"type":"order_type","value":"delivery|takeaway|dinein","address":"...","table":"..."}
 {"type":"payment","value":"wallet|card|cash"}
 {"type":"place_order"}  {"type":"reorder"}  {"type":"feedback","text":"..."}  {"type":"offer_handover","reason":"..."}`;
-function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-6).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,300)}))}
+function history(p){return convo(p).msgs.filter(m=>m.type==='text'&&m.text).slice(-12).map(m=>({role:m.from==='cust'?'user':'assistant',content:m.text.slice(0,500)}))}
 function parseJSON(s){if(!s)throw new Error('empty reply');if(typeof s==='object')return s;try{return JSON.parse(s)}catch(e){const m=String(s).match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('reply was not JSON')}}
 function buildMsgs(p){const msgs=[{role:'system',content:SYS()+ctxFor(p)},...history(p)];if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'(continue)'});return msgs}
 let serverOK=null;

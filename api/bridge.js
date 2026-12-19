@@ -98,6 +98,7 @@ module.exports = async (req, res) => {
       if (!r.ok) {
         const msg = (j.error && (j.error.error_user_msg || j.error.message)) || 'WhatsApp error ' + r.status;
         console.error('Orda send failed:', r.status, msg);
+        console.error('WhatsApp send failed:', JSON.stringify(j.error || j).slice(0, 400));
         return res.status(502).json({ ok: false, error: msg, code: j.error && j.error.code });
       }
       return res.status(200).json({ ok: true, id: j.messages && j.messages[0] && j.messages[0].id });

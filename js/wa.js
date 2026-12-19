@@ -70,9 +70,16 @@
     botMsgs(p, [cartMsg(c, L(c, `✅ *${it.name}* add ho gaya!`, `✅ *${it.name}* added!`))]);
   }
   // Sauce 1 (with the two favourite pairs on top), then sauce 2, each one tap.
-  function sauceList(c, l) {
+  const PAIRS = [['chipotle', 'garlic', '⭐ '], ['atomic', 'chipotle', '🔥 '], ['atomic', 'garlic'], ['garlic', 'greek'], ['chipotle', 'jalapeno'], ['garlic', 'mushroom'], ['jalapeno', 'garlic'], ['chipotle', 'mushroom'], ['greek', 'mushroom']];
+  const sauce = (id) => SAUCES.find((s) => s.id === id);
+  function sauceList(c, l, single) {
     const it = item(l.item), have = l.sauces || [], req = reqS(it), max = req || it.sauces || 1, pt = have.length ? PARTNER[have[0]] : '';
-    const rows = !have.length && req === 2 ? COMBOS.slice(0, 2).map((x) => ({ id: 'combo:' + l.id + '|' + x.s.join('+'), title: x.t, description: x.why })) : [];
+    if (req === 2 && !have.length && !single) {
+      const rows = PAIRS.map(([a, b, e]) => ({ id: 'combo:' + l.id + '|' + a + '+' + b, title: (e || '') + sauce(a).n + ' + ' + sauce(b).n, description: short(sauce(a).d + ' + ' + sauce(b).d, 72) }));
+      rows.push({ id: 'wa_pick:' + l.id, title: L(c, '🥫 Koi aur jodi', '🥫 Another mix'), description: L(c, 'Dono sauces khud chunein', 'Pick both sauces yourself') });
+      return { type: 'text', text: L(c, `✅ *${it.name}* add ho gaya!\nIs ke saath *2 sauces free* hain. Neeche se apni sauce jodi chun lein 👇\nSab se zyada pasand: *Chipotle + Garlic* ⭐`, `✅ *${it.name}* added!\nIt comes with *2 free sauces*. Pick your pair below 👇\nMost popular: *Chipotle + Garlic* ⭐`), waList: { button: L(c, '🥫 Sauce chunein', '🥫 Pick sauces'), sections: [{ title: L(c, 'Sauce jodi (free)', 'Sauce pairs (free)'), rows }] } };
+    }
+    const rows = [];
     SAUCES.filter((s) => !have.includes(s.id)).sort((a, b) => (b.id === pt) - (a.id === pt))
       .forEach((s) => rows.push({ id: 'wa_sauce:' + l.id + '|' + s.id, title: (s.id === pt ? '⭐ ' : '') + s.n + (s.h ? ' ' + '🌶'.repeat(s.h) : ''), description: s.d }));
     if (!req) rows.push({ id: 'nosauce:' + l.id, title: have.length ? L(c, '✅ Bas, itne kaafi', '✅ That’s enough') : L(c, 'Bina sauce', 'No sauce') });
@@ -100,7 +107,7 @@
   function handleButton(p, id, title) {
     const c = convo(p);
     const [k, arg] = String(id).split(/:(.*)/s);
-    const local = ['wa_menu', 'list', 'more', 'wa_cat', 'wa_item', 'item', 'wa_size', 'edit', 'wa_sauce', 'combo', 'nosauce', 'editcart', 'wa_rm', 'loc', 'attach'];
+    const local = ['wa_menu', 'list', 'more', 'wa_cat', 'wa_item', 'item', 'wa_size', 'edit', 'wa_sauce', 'wa_pick', 'combo', 'nosauce', 'editcart', 'wa_rm', 'loc', 'attach'];
     if (!local.includes(k)) { onButton(p, { id, t: title }); return; }
     if (!custSays(p, title)) return;
     if (k === 'wa_menu' || k === 'list' || k === 'more') return botMsgs(p, [menuCategories(c)]);
@@ -119,6 +126,7 @@
       commit();
       return l.sauces.length < max ? botMsgs(p, [sauceList(c, l)]) : afterSauce(p, l);
     }
+    if (k === 'wa_pick') { const l = c.cart.find((x) => x.id === arg); return l && botMsgs(p, [sauceList(c, l, true)]); }
     if (k === 'combo' || k === 'nosauce') {
       const [lid, ss] = arg.split('|'); const l = c.cart.find((x) => x.id === lid); if (!l) return;
       if (k === 'combo') l.sauces = [...new Set([...l.sauces, ...ss.split('+')])].slice(0, reqS(item(l.item)) || 2);
@@ -185,9 +193,14 @@
   function sendOne(p, m) {
     sending = sending.then(async () => {
       for (const payload of toPayloads(m, p)) {
-        const r = await api('send', { to: p, payload }).catch((e) => ({ ok: false, error: String(e) }));
-        if (!r.ok) { fails++; console.warn('Orda: WhatsApp send failed', r.error); toast('WhatsApp: ' + short(r.error, 90)); setBtn('err', r.error); if (r.code === 190) { stop(); return; } }
-        else { fails = 0; }
+        let r;
+        for (const wait of [0, 1500, 4000]) {
+          if (wait) await new Promise((res) => later(res, wait));
+          r = await api('send', { to: p, payload }).catch((e) => ({ ok: false, error: String(e) }));
+          if (r.ok || r.code === 190 || /24 hours/.test(r.error || '')) break;
+        }
+        if (!r.ok) { fails++; m.waErr = short(r.error, 140); commit(); console.warn('Orda: WhatsApp send failed', r.error); toast('WhatsApp: ' + short(r.error, 90)); setBtn('err', r.error); if (r.code === 190) { stop(); return; } }
+        else { fails = 0; if (btn.dataset.state === 'err') setBtn('on'); if (m.waErr) { delete m.waErr; commit(); } }
         await new Promise((res) => later(res, 80));
       }
     });
