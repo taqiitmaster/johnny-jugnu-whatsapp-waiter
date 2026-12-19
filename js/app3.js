@@ -3,7 +3,7 @@ async function brainRun(p,text){
  if(quick(p,text))return;
  // Each customer gets up to AI_LIMIT AI replies a day; after that the manager takes the chat.
  const dk=dayKey(Date.now());if(!c.ai||c.ai.d!==dk)c.ai={d:dk,n:0};
- if(c.ai.n>=AI_LIMIT){c.paused=true;c.offerHO='';c.handover='Reached '+AI_LIMIT+' AI messages today';badge.owner++;commit();botSay(p,{type:'text',text:L(c,'Aap ki behtar madad ke liye ab hamare manager isi chat mein aap se baat karenge 🙋 Bas thora intezar.','To help you better, our manager will continue this chat with you 🙋 Just a moment.')});await chain;return}
+ if(AI_LIMIT&&c.ai.n>=AI_LIMIT){c.paused=true;c.offerHO='';c.handover='Reached '+AI_LIMIT+' AI messages today';badge.owner++;commit();botSay(p,{type:'text',text:L(c,'Aap ki behtar madad ke liye ab hamare manager isi chat mein aap se baat karenge 🙋 Bas thora intezar.','To help you better, our manager will continue this chat with you 🙋 Just a moment.')});await chain;return}
  c.ai.n++;
  const order=[];if(serverOK!==false)order.push('server');if(S.settings.groqKey)order.push('groq');if(!order.length&&sampleNS)order.push('claude');
  let tries=0;
@@ -142,7 +142,9 @@ function gotPhoto(p,data){const c=convo(p);push(p,{from:'cust',type:'image',img:
 $('#custSel').addEventListener('change',e=>{if(e.target.value==='__new'){const n=['Bilal Ahmed','Hira Malik','Usman Butt','Amna Iqbal'][Object.keys(S.customers).length%4];const ph='9232'+String(Math.floor(1e7+Math.random()*9e7));S.customers[ph]={name:n,phone:ph,orders:0,spent:0,last:null,custom:true};S.active=ph}else S.active=e.target.value;commit()});
 
 /* ================= RENDER: KITCHEN ================= */
-let soundOn=true,actx=null;const AI_LIMIT=20;
+let soundOn=true,actx=null;const AI_LIMIT=0; // AI replies per customer per day before the manager takes over. 0 = no limit (testing).
+// With the limit off, chats that were paused only because of it go back to the AI waiter.
+if(!AI_LIMIT&&Object.values(S.convos).some(c=>c.paused&&/AI messages today/.test(c.handover||'')))Object.values(S.convos).forEach(c=>{if(c.paused&&/AI messages today/.test(c.handover||'')){c.paused=false;c.handover=''}}),save();
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
 document.addEventListener('pointerdown',unlockAudio,{once:true});
 function beep(){if(!soundOn||!actx)return;try{[0,.18,.36].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;o.type='sine';g.gain.setValueAtTime(.0001,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d+.16);o.connect(g).connect(actx.destination);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.18)})}catch(e){}}
