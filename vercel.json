@@ -21,6 +21,14 @@
     },
     "api/login.js": {
       "maxDuration": 10
+    },
+    "api/wa.js": {
+      "maxDuration": 60,
+      "includeFiles": "js/**"
+    },
+    "api/state.js": {
+      "maxDuration": 30,
+      "includeFiles": "js/**"
     }
   }
 }

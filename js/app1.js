@@ -56,6 +56,7 @@ const rs=n=>'Rs '+Math.round(n).toLocaleString('en-US');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const okImg=s=>/^data:image\/|^\/api\/img\?id=\w+$/.test(s||'');
 const waFmt=s=>esc(s).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g,'$1<i>$2</i>');
 // Browsers slow normal timers in a background tab to once a minute. This one runs in a worker, so replies stay instant.
 const later=(()=>{try{const w=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])']))),f={};let n=0;w.onmessage=e=>{const g=f[e.data];delete f[e.data];if(g)g()};return(g,ms)=>{f[++n]=g;w.postMessage([n,ms|0])}}catch(e){return setTimeout}})();
@@ -77,9 +78,20 @@ function save(){S.v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}c
 let bc=null;try{bc=new BroadcastChannel('ordaJJ')}catch(e){}
 let room=null;
 function shareState(){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';const pkt={from:ME,v:S.v,s};try{bc&&bc.postMessage(pkt)}catch(e){}try{room&&room.emit('state',pkt)}catch(e){}}
-function receive(pkt){if(!pkt||pkt.from===ME||!pkt.s||pkt.v<=S.v)return;const key=S.settings.groqKey,active=S.active,before=S.orders.length,pb=Object.values(S.convos).filter(x=>x.paused).length,fb0=S.feedback.length;S=pkt.s;S.settings.groqKey=key;if(S.convos[active]||S.customers[active])S.active=active;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.orders.length>before)newOrderAlert();if(SCREEN==='manager'&&(Object.values(S.convos).filter(x=>x.paused).length>pb||S.feedback.slice(fb0).some(f=>f.n&&f.n<=2)))beep();syncAlias();renderAll()}
+function receive(pkt){if(!pkt||pkt.from===ME||!pkt.s||pkt.v<=S.v||(pkt.from!=='server'&&syncToken()))return;const key=S.settings.groqKey,active=S.active,before=S.orders.length,pb=Object.values(S.convos).filter(x=>x.paused).length,fb0=S.feedback.length;S=pkt.s;S.settings.groqKey=key;if(S.convos[active]||S.customers[active])S.active=active;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.orders.length>before)newOrderAlert();if(SCREEN==='manager'&&(Object.values(S.convos).filter(x=>x.paused).length>pb||S.feedback.slice(fb0).some(f=>f.n&&f.n<=2)))beep();syncAlias();renderAll()}
 if(bc)bc.onmessage=e=>receive(e.data);
-function commit(){save();renderAll();shareState()}
+function commit(){save();renderAll();shareState();syncPush()}
+
+/* ================= SERVER SYNC =================
+   Every signed-in screen shares one state through /api/state: orders reach the Kitchen on any device,
+   and the WhatsApp waiter (which runs on the server) sees menu and settings changes straight away. */
+const sync={v:0,base:null,busy:0};
+const syncToken=()=>{if(SCREEN==='server')return '';for(const r of ['manager','owner','kitchen']){try{const t=localStorage.getItem('orda.session.'+r);if(t)return t}catch(e){}}return ''};
+const syncCall=body=>fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:syncToken(),...body})}).then(r=>r.json());
+function syncIn(r){if(!r||!r.ok||!r.s||r.v<sync.v)return;sync.v=r.v;sync.base=JSON.parse(JSON.stringify(r.s));if(!sync.busy)receive({from:'server',v:S.v+1,s:r.s})}
+async function syncPush(){if(!sync.base||!syncToken())return;const ops=OrdaSync.diff(sync.base,S);if(!ops.length)return;const prev=sync.base;sync.base=JSON.parse(JSON.stringify(S));sync.busy++;let r=null;try{r=await syncCall({action:'push',ops})}catch(e){}sync.busy--;if(r&&r.ok)syncIn(r);else sync.base=prev}
+async function syncPull(){try{if(syncToken()&&!sync.busy){const r=await syncCall({action:'pull',v:sync.v});if(r.empty){const s=JSON.parse(JSON.stringify(S));s.settings.groqKey='';syncIn(await syncCall({action:'seed',s}))}else syncIn(r)}}catch(e){}later(syncPull,document.hidden?20000:3000)}
+if(SCREEN!=='server')later(syncPull,200);
 
 /* sample history: generated, never stored */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}

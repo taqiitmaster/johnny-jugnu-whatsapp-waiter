@@ -1,35 +1,11 @@
-/* Orda Live WhatsApp: runs on the Manager screen.
-   When "Live WhatsApp" is on, this screen collects real WhatsApp messages from the server, runs the waiter,
-   and sends every reply (the waiter's, the kitchen's status updates and the manager's own) back to WhatsApp.
-   Keep this screen open during the demo. */
+/* Orda on WhatsApp: the parts of the waiter that only real WhatsApp needs (one-tap menu and sauce lists,
+   turning replies into WhatsApp buttons). The server runs this for every customer message (api/_state.js). */
 (function () {
-  if (typeof SCREEN === 'undefined' || SCREEN !== 'manager') return;
-  const btn = document.getElementById('waBtn');
-  if (!btn) return;
-
-  const BRIDGE = 'b' + Math.random().toString(36).slice(2, 10);
-  const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
-  const token = () => { try { return localStorage.getItem('orda.session.manager') || ''; } catch (e) { return ''; } };
-
-  const waPhones = new Set(load('orda.wa.phones', []));
-  const sent = new Set(load('orda.wa.sent', []).slice(-3000));
-  let on = false, run = 0, startedAt = 0, sending = Promise.resolve(), fails = 0;
-
-  async function api(action, extra) {
-    const r = await fetch('/api/bridge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, token: token(), bridge: BRIDGE, ...(extra || {}) }) });
-    return r.json().catch(() => ({ ok: false, error: 'Server error ' + r.status }));
-  }
-  function setBtn(state, msg) {
-    btn.dataset.state = state;
-    btn.textContent = state === 'on' ? '🟢 Live WhatsApp' : state === 'err' ? '⚠️ WhatsApp problem' : '⚪ Live WhatsApp off';
-    btn.title = msg || (state === 'on' ? 'Real WhatsApp messages are being answered. Keep this screen open.' : 'Click to answer real WhatsApp messages');
-  }
+  if (typeof SCREEN === 'undefined' || SCREEN !== 'server') return;
 
   // ---------------- receiving ----------------
   function ensureCustomer(ev) {
     const p = ev.from;
-    if (!waPhones.has(p)) { waPhones.add(p); store('orda.wa.phones', [...waPhones]); }
     const cu = S.customers[p];
     if (!cu) S.customers[p] = { name: ev.name || '+' + p, phone: '+' + p, orders: 0, wa: true };
     else { cu.wa = true; if (ev.name && (!cu.name || cu.name.startsWith('+'))) cu.name = ev.name; }
@@ -140,19 +116,20 @@
     if (k === 'attach') return botMsgs(p, [{ type: 'text', text: L(c, 'Payment ka screenshot yahin bhej dein 📸 (📎 → Gallery)', 'Send the payment screenshot right here 📸 (📎 → Gallery)') }]);
   }
 
-  function handle(ev) {
+  // Waits until this customer's replies are all written.
+  async function settle(p) { for (let i = 0; i < 20; i++) { const c = chain, q = bqs[p]; await c; await q; if (c === chain && q === bqs[p]) return; } }
+  async function handle(ev) {
     const p = ensureCustomer(ev);
     const c = convo(p);
     c.wa = true;
-    if (ev.kind === 'text' && ev.text) { if (custSays(p, ev.text)) brain(p, ev.text); return; }
-    if (ev.kind === 'button') { queue(p, () => { handleButton(p, ev.bid, ev.title || ev.bid); return chain; }); return; }
-    if (ev.kind === 'image' && ev.img) { gotPhoto(p, ev.img); return; }
-    if (ev.kind === 'location') {
+    if (ev.kind === 'text' && ev.text) { if (custSays(p, ev.text)) brain(p, ev.text); }
+    else if (ev.kind === 'button') queue(p, () => { handleButton(p, ev.bid, ev.title || ev.bid); return chain; });
+    else if (ev.kind === 'image' && ev.img) gotPhoto(p, ev.img);
+    else if (ev.kind === 'location') {
       const t = '📍 ' + (ev.text || 'Location') + ' https://maps.google.com/?q=' + ev.lat + ',' + ev.lng;
       if (custSays(p, t)) brain(p, t);
-      return;
-    }
-    if (custSays(p, '(sent something the waiter can’t read)')) botSay(p, { type: 'text', text: L(c, 'Maazrat, ye message main parh nahi sakta 🙏 Likh kar bata dein?', 'Sorry, I can’t read that kind of message 🙏 Could you type it?') });
+    } else if (custSays(p, '(sent something the waiter can’t read)')) botSay(p, { type: 'text', text: L(c, 'Maazrat, ye message main parh nahi sakta 🙏 Likh kar bata dein?', 'Sorry, I can’t read that kind of message 🙏 Could you type it?') });
+    await settle(p);
   }
 
   // ---------------- sending ----------------
@@ -181,7 +158,11 @@
     if (m.waList) {
       return [{ type: 'interactive', interactive: { type: 'list', body: { text: short(body, 1024) || '👇' }, action: { button: m.waList.button, sections: m.waList.sections.map((s) => ({ title: s.title, rows: s.rows.map((r) => ({ id: r.id, title: short(r.title, 24), description: short(r.description, 72) })) })) } } }];
     }
-    const btns = (m.buttons || []).map((b) => ({ id: ['list', 'more'].includes(b.id) ? 'wa_menu' : b.id, t: btnTitle(b) }));
+    // WhatsApp refuses a message whose buttons share an id or a title (error 131009), so keep each one unique.
+    const ids2 = {}, titles = {};
+    const btns = (m.buttons || []).map((b, i) => ({ id: ['list', 'more'].includes(b.id) ? 'wa_menu' : b.id, t: btnTitle(b) }))
+      .filter((b) => !titles[short(b.t, 20)] && (titles[short(b.t, 20)] = 1))
+      .map((b, i) => { if (ids2[b.id]) b.id += ':' + i; ids2[b.id] = 1; return b; });
     if (!btns.length) return body ? [{ type: 'text', text: { body } }] : [];
     const out = [];
     let text = body || '👇';
@@ -190,63 +171,5 @@
     else out.push({ type: 'interactive', interactive: { type: 'list', body: { text }, action: { button: 'Options', sections: [{ title: 'Choose', rows: btns.slice(0, 10).map((b) => ({ id: b.id, title: short(b.t, 24) })) }] } } });
     return out;
   }
-  function sendOne(p, m) {
-    sending = sending.then(async () => {
-      for (const payload of toPayloads(m, p)) {
-        let r;
-        for (const wait of [0, 1500, 4000]) {
-          if (wait) await new Promise((res) => later(res, wait));
-          r = await api('send', { to: p, payload }).catch((e) => ({ ok: false, error: String(e) }));
-          if (r.ok || r.code === 190 || /24 hours/.test(r.error || '')) break;
-        }
-        if (!r.ok) { fails++; m.waErr = short(r.error, 140); commit(); console.warn('Orda: WhatsApp send failed', r.error); toast('WhatsApp: ' + short(r.error, 90)); setBtn('err', r.error); if (r.code === 190) { stop(); return; } }
-        else { fails = 0; if (btn.dataset.state === 'err') setBtn('on'); if (m.waErr) { delete m.waErr; commit(); } }
-        await new Promise((res) => later(res, 80));
-      }
-    });
-  }
-  function scan() {
-    if (!on) return;
-    let changed = false;
-    for (const p of waPhones) {
-      const c = S.convos[p];
-      if (!c) continue;
-      for (const m of c.msgs) {
-        if (m.from === 'cust' || !m.id || sent.has(m.id) || (m.t || 0) < startedAt) continue;
-        sent.add(m.id); changed = true;
-        sendOne(p, m);
-      }
-    }
-    if (changed) store('orda.wa.sent', [...sent].slice(-3000));
-  }
-
-  // ---------------- on / off ----------------
-  async function tick(me) {
-    if (!on || me !== run) return;
-    try {
-      const r = await api('pull');
-      if (r.ok) { if (btn.dataset.state !== 'on' && !fails) setBtn('on'); for (const ev of r.events || []) handle(ev); }
-      else { setBtn('err', r.error); if (r.busy || /sign in/i.test(r.error || '')) { toast(r.error); stop(); return; } }
-    } catch (e) { setBtn('err', 'No internet connection'); }
-    later(() => tick(me), 1500);
-  }
-  async function start() {
-    const st = await api('status').catch(() => ({ ok: false, error: 'No internet connection' }));
-    if (!st.ok) { toast(st.error || 'Could not start'); setBtn('err', st.error); return; }
-    const missing = [!st.whatsapp && 'WA_TOKEN / WA_PHONE_ID', !st.database && 'the database (Vercel → Storage)', !st.verify && 'WA_VERIFY_TOKEN'].filter(Boolean);
-    if (missing.length) { const msg = 'Not set up yet: ' + missing.join(', '); toast(msg); setBtn('err', msg); return; }
-    on = true; startedAt = Date.now(); store('orda.wa.on', true); setBtn('on');
-    toast('Live WhatsApp is on. Keep this screen open.');
-    const me = ++run, loop = () => { if (on && me === run) { scan(); later(loop, 400); } };
-    loop(); tick(me);
-  }
-  function stop() {
-    on = false; store('orda.wa.on'); setBtn('off');
-    api('stop').catch(() => {});
-  }
-  btn.addEventListener('click', () => (on ? stop() : start()));
-  window.addEventListener('beforeunload', (e) => { if (on) { e.preventDefault(); e.returnValue = ''; } });
-  setBtn('off');
-  // Turn back on automatically after a page refresh, once signed in.
-  if (load('orda.wa.on', false)) setTimeout(() => { if (document.documentElement.classList.contains('authed')) start(); }, 1500);
+  window.ORDA_WA = { handle, toPayloads };
 })();

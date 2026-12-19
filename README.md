@@ -85,6 +85,6 @@ Orda can answer a real WhatsApp number (Meta's free test number is enough for de
    - `WA_VERIFY_TOKEN` – any secret word you choose
    - `WA_APP_SECRET` – optional, Meta app → Settings → Basic → App secret
 3. Meta → WhatsApp → Configuration → Webhook: Callback URL `https://<your-site>/api/wa`, Verify token = your `WA_VERIFY_TOKEN`, then subscribe to **messages**.
-4. Open `/manager`, sign in, press **Live WhatsApp**. Keep that screen open: it runs the waiter for WhatsApp chats and sends the kitchen's updates.
+4. That's it: the waiter answers WhatsApp 24/7. No screen needs to be open.
 
-How it works: `api/wa.js` receives messages and queues them in the database; the Manager screen (`js/wa.js`) collects them, runs the waiter and sends replies through `api/bridge.js`. Replies only go to people who messaged in the last 24 hours.
+How it works: `api/wa.js` receives each message and runs the waiter on the server (`api/_state.js`, which runs the same code as the screens through `api/_engine.js`, plus `js/wa.js` for WhatsApp lists and buttons). Everything (chats, orders, menu, settings) is kept in one shared state in the database; the screens read and change it through `api/state.js`, so the Kitchen, Manager and Owner screens can be on different devices. Replies (the waiter's, the kitchen's updates, the manager's own) only go to people who messaged in the last 24 hours.
