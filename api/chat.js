@@ -41,7 +41,8 @@ async function geminiModels(key) {
   const pick = (re) => names.filter((n) => re.test(n) && !skip.test(n) && !/preview/.test(n)).sort((a, b) => ver(b) - ver(a));
   const flash = pick(/^gemini-[\d.]+-flash$/);
   const lite = pick(/^gemini-[\d.]+-flash-lite$/);
-  let list = [...flash.slice(0, 3), ...lite.slice(0, 2)];
+  // Newest Flash first, then Flash-Lite: if Flash hits its daily limit, Flash-Lite (separate, larger allowance) answers.
+  let list = [...flash.slice(0, 1), ...lite.slice(0, 1), ...flash.slice(1, 3), ...lite.slice(1, 2)];
   if (!list.length) list = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
   if (process.env.GEMINI_MODEL) list = [process.env.GEMINI_MODEL.trim(), ...list.filter((m) => m !== process.env.GEMINI_MODEL.trim())];
   if (names.length) gemCache = { t: Date.now(), list };

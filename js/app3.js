@@ -1,6 +1,7 @@
 async function brainRun(p,text){
  const c=convo(p);detectLang(c,text);await chain;
- if(quick(p,text))return;
+ // The AI answers first. Only two replies skip it: yes/no to "shall I call the manager?" and the comment after a rating.
+ if(quickFirst(p,text))return;
  // Each customer gets up to AI_LIMIT AI replies a day; after that the manager takes the chat.
  const dk=dayKey(Date.now());if(!c.ai||c.ai.d!==dk)c.ai={d:dk,n:0};
  if(AI_LIMIT&&c.ai.n>=AI_LIMIT){c.paused=true;c.offerHO='';c.handover='Reached '+AI_LIMIT+' AI messages today';badge.owner++;commit();botSay(p,{type:'text',text:L(c,'Aap ki behtar madad ke liye ab hamare manager isi chat mein aap se baat karenge 🙋 Bas thora intezar.','To help you better, our manager will continue this chat with you 🙋 Just a moment.')});await chain;return}
@@ -15,7 +16,7 @@ async function brainRun(p,text){
    let reply=String(out.reply||'').trim();
    let extra=follow.some(m=>m.buttons)?[]:(Array.isArray(out.buttons)?out.buttons.slice(0,3).map(x=>({id:'say',t:String(x).slice(0,24)})):[]);
    if(c._sb){delete c._sb;reply=L(c,'Ji zaroor! Bas ek cheez reh gayi 👇','Sure! Just one thing first 👇')}
-   const mm=follow.find(m=>m.menu);
+   const mm=follow.find(m=>m.menu&&!m.pics);
    if(mm&&reply){follow=follow.filter(m=>m!==mm);extra=mm.buttons;if(mm.sp&&![...specials().nw,...specials().dl].some(i=>reply.toLowerCase().includes(i.name.toLowerCase())))reply+='\n\n'+mm.sp}
    if(c._offer){delete c._offer;if(reply&&/\?/.test(reply))extra=staffBtns(c);else follow.push(offerMsg(c))}
    if(reply&&!c.spShown&&[...specials().nw,...specials().dl].some(i=>reply.toLowerCase().includes(i.name.toLowerCase())))c.spShown=true;
@@ -25,7 +26,7 @@ async function brainRun(p,text){
    await chain;return}
   catch(e){setTyping(p,false);lastErr=(kind==='server'?'Server: ':kind==='groq'?'Groq: ':'Claude: ')+String(e.message||e).slice(0,200)}}
  console.warn('Orda AI did not answer, backup brain replied:',lastErr);lastBrain='Backup brain';renderBrain();
- offline(p,text);await chain}
+ if(!quick(p,text))offline(p,text);await chain}
 
 /* ================= MENU IMAGE (canvas) ================= */
 let menuURL='',menuKey='';

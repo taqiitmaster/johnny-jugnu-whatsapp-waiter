@@ -72,6 +72,8 @@ const rs=n=>'Rs '+Math.round(n).toLocaleString('en-US');
 const uid=()=>Math.random().toString(36).slice(2,9);
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+// "Rs 200" or "Rs 200 (Rs 3,000 se upar free)" when the owner has set free delivery.
+const feeText=c=>rs(S.settings.fee)+(S.settings.freeAbove>0?L(c,` (${rs(S.settings.freeAbove)} se upar free)`,` (free above ${rs(S.settings.freeAbove)})`):'');
 const okImg=s=>/^data:image\/|^\/api\/img\?id=\w+$|^\/img\/menu-\d\.jpg$/.test(s||'');
 const waFmt=s=>esc(s).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g,'$1<i>$2</i>');
 // Browsers slow normal timers in a background tab to once a minute. This one runs in a worker, so replies stay instant.
@@ -82,7 +84,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 /* ================= STATE ================= */
 let S;
 function defState(){
- return {v:Date.now(),settings:{brand:'Johnny & Jugnu',areas:AREAS,fee:150,freeAbove:3000,online:true,brain:'auto',groqKey:'',groqModel:'openai/gpt-oss-120b',hints:true},
+ return {v:Date.now(),settings:{brand:'Johnny & Jugnu',areas:AREAS,fee:200,freeAbove:0,online:true,brain:'auto',groqKey:'',groqModel:'openai/gpt-oss-120b',hints:true},
   items:JSON.parse(JSON.stringify(BASE_ITEMS)),
   customers:{'923001234567':{name:'Ali Raza',phone:'923001234567',orders:4,spent:9640,last:Date.now()-6*864e5,returning:true},
              '923331112223':{name:'Sara Khan',phone:'923331112223',orders:0,spent:0,last:null,returning:false}},
@@ -150,7 +152,7 @@ function spIntro(c){if(!specials().any||c.spShown)return '';c.spShown=true;retur
 function linePrice(l){const it=item(l.item);if(!it)return 0;let p=base(it,l.size);for(const a of l.addons||[]){const x=ADDONS.find(y=>y.id===a);if(x)p+=x.p}if(l.meal)p+=MEAL_P+(SEASON.find(s=>s.id===l.season)?.p||0)+(l.upsize?UP_P:0);return p*(l.qty||1)}
 function lineLabel(l,short){const it=item(l.item);if(!it)return '';let s=(l.qty>1?l.qty+'× ':'')+it.name+(it.sizes?' ('+(l.size==='large'?'Large':'Smol')+')':'')+(l.variant?' · '+l.variant:'');const d=[];if(l.sauces?.length)d.push(l.sauces.map(x=>SAUCES.find(y=>y.id===x)?.n).join(' + ')+' sauce');if(l.addons?.length)d.push('+ '+l.addons.map(x=>ADDONS.find(y=>y.id===x)?.n).join(', '));if(l.meal)d.push('Meal: '+(SEASON.find(s=>s.id===l.season)?.n||'Plain fries')+', '+(l.drink==='sprite'?'Sprite':'Coke')+(l.upsize?', upsized':''));if(l.note)d.push('Note: '+l.note);return short?s:{s,d:d.join(' · ')}}
 const isDigital=p=>p==='wallet'||p==='card'||p==='bank';
-function totals(c){const sub=c.cart.reduce((a,l)=>a+linePrice(l),0);const fee=c.orderType==='delivery'&&sub>0&&sub<S.settings.freeAbove?S.settings.fee:0;const cash=sub+fee;const online=S.settings.online?Math.round(cash/1.16*1.08):cash;return{sub,fee,cash,online,save:cash-online}}
+function totals(c){const sub=c.cart.reduce((a,l)=>a+linePrice(l),0);const fee=c.orderType==='delivery'&&sub>0&&!(S.settings.freeAbove>0&&sub>=S.settings.freeAbove)?S.settings.fee:0;const cash=sub+fee;const online=S.settings.online?Math.round(cash/1.16*1.08):cash;return{sub,fee,cash,online,save:cash-online}}
 
 /* ================= CONVERSATIONS ================= */
 function convo(p){if(!S.convos[p])S.convos[p]={msgs:[],cart:[],stage:'browse',orderType:null,address:'',table:'',pay:null,paused:false,lang:'ur',upsold:false,lastOrder:null,unread:0};return S.convos[p]}

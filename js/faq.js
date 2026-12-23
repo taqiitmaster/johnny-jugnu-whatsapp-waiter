@@ -51,6 +51,7 @@ const FAQ = [
   [/\b(full menu|menu dikhao|menu bhejo|menu card|menu please|menu kya|menu dikha|menu send|show menu|send menu|menu chahiye)\b/, 'Ye raha menu 👇', 'Here’s the menu 👇', 'menu'],
   [/\b(best seller|bestseller|famous|popular|sab se acha|sabse acha|kya acha hai|recommend|suggest|kya mangwaun|kya lun|kya loon|what should i)\b/, 'Hamare sab se zyada bikne wale 👇', 'Our best sellers 👇', 'reco'],
   [/\b(new item|naya item|naya kya|new kya|kuch naya|what s new|latest)\b/, '', '', 'specials'],
+  [/\b(card|bank|alfalah|meezan|hbl|ubl|mcb|bop|bank of punjab|credit|debit|visa|mastercard)\b.{0,30}\b(discount|off|offer)\b|\b(discount|off|offer)\b.{0,30}\b(card|bank|alfalah|meezan|hbl|ubl|mcb|bop|credit|debit)\b/, 'Abhi koi bank ya card discount nahi hai 🙏 Lekin card ya JazzCash/Easypaisa se pay karein to tax sirf 8% lagta hai (cash pe 16%), to bill kam ho jata hai 👍', 'No bank or card discounts right now 🙏 But paying by card or JazzCash/Easypaisa means only 8% tax instead of 16% on cash, so your bill is lower 👍'],
   [/\b(deal|deals|discount|offer|sale|off hai|promotion|promo)\b/, '', '', 'specials'],
   [/\b(coupon|promo code|voucher|code)\b/, 'Abhi koi coupon code nahi chal raha 🙏 Lekin online payment pe tax kam lagta hai, to wahan bachat hoti hai 😊', 'There’s no coupon code running right now 🙏 But paying online means lower tax, so you save there 😊'],
   [/\b(student|student discount|university)\b/, 'Student discount abhi nahi hai 🙏 Lekin hamare deals check kar lein 👇', 'No student discount right now 🙏 But have a look at our deals 👇', 'specials'],
@@ -78,11 +79,11 @@ const FAQ = [
   [/\b(fresh|taza|tazah|frozen)\b/, 'Hamara khana order aane pe garam garam banta hai 🔥 Ingredients ki tafseel ke liye manager se baat karwa sakta hoon.', 'Everything is cooked hot when you order 🔥 For ingredient details I can connect you to the manager.'],
 
   // ---- delivery, pickup, timings, location ----
-  [/\b(delivery (fee|charges?|price|cost|ki price|ka kitna|ke paise|ka kiraya|kitni|kitne|kitna|kia|kya)|charges kitne)\b(?!.*\b(der|dair|time|minute|jaldi)\b)/, 'Delivery fee {fee} hai 🛵 {free} se upar ke order pe delivery *free*!', 'Delivery is {fee} 🛵 and *free* on orders above {free}!'],
-  [/\b(free delivery|delivery free)\b/, '{free} se upar ke har order pe delivery *free* 🛵', 'Delivery is *free* on every order above {free} 🛵'],
+  [/\b(delivery (fee|charges?|price|cost|ki price|ka kitna|ke paise|ka kiraya|kitni|kitne|kitna|kia|kya)|charges kitne)\b(?!.*\b(der|dair|time|minute|jaldi)\b)/, 'Delivery fee {feeinfo} hai 🛵 Takreeban {eta_d} lagte hain.', 'Delivery is {feeinfo} 🛵 It takes about {eta_d}.'],
+  [/\b(free delivery|delivery free)\b/, '{freeline}', '{freeline_en}'],
   [/\b(delivery time|kitni der|kitni dair|kitna time|how long|kab tak|kitne minute|kitni jaldi)\b/, 'Delivery takreeban *{eta_d}* mein 🛵 Takeaway *{eta_t}* mein tayyar.', 'Delivery takes about *{eta_d}* 🛵 Takeaway is ready in *{eta_t}*.'],
   [/\b(area|ilaqa|ilaka|deliver karte|delivery hoti|delivery deti|do you deliver|deliver to|deliver in)\b/, 'Hum {areas} mein deliver karte hain 🛵 Apna address bhej dein, main confirm kar deta hoon 📍', 'We deliver to {areas} 🛵 Send your address and I’ll confirm 📍'],
-  [/\b(minimum order|kam se kam|minimum kitna)\b/, 'Koi minimum order nahi 😊 Bas {free} se upar delivery free ho jati hai.', 'No minimum order 😊 Delivery becomes free above {free}.'],
+  [/\b(minimum order|kam se kam|minimum kitna)\b/, 'Koi minimum order nahi 😊 Delivery fee {feeinfo} hai.', 'No minimum order 😊 Delivery is {feeinfo}.'],
   [/\b(takeaway|take away|pickup|pick up|khud le|khud aa ke|collect)\b/, 'Takeaway bilkul ho sakta hai 🛍 Order tayyar hone mein *{eta_t}*. Checkout pe "Takeaway" select karein.', 'Takeaway is no problem 🛍 Ready in *{eta_t}*. Choose "Takeaway" at checkout.', ['checkout']],
   [/\b(dine in|dine-in|baith ke|bait ke|restaurant mein khana|sitting|seating)\b/, 'Maazrat 🙏 Is branch pe dine-in nahi hai, sirf *delivery* aur *takeaway* 🛵🥡 Order bata dein, main abhi laga deta hoon.', 'Sorry 🙏 there’s no dine-in at this branch, only *delivery* and *takeaway* 🛵🥡 Tell me your order and I’ll place it.'],
   [/\b(reservation|reserve|table book|booking|book table)\b/, 'Table booking ke liye manager se baat karwa deta hoon 🙏', 'For table bookings I’ll connect you to the manager 🙏', 'offer'],
@@ -134,7 +135,7 @@ const FAQ = [
 function faqFill(s) {
   const st = S.settings;
   return s.replace(/\{(\w+)\}/g, (m, k) => ({
-    fee: rs(st.fee), free: rs(st.freeAbove), hours: INFO.hours.replace(/\s*daily$/i, ''), loc: INFO.loc, brand: st.brand,
+    fee: rs(st.fee), free: rs(st.freeAbove), feeinfo: rs(st.fee) + (st.freeAbove > 0 ? ' (' + rs(st.freeAbove) + '+ free)' : ''), freeline: st.freeAbove > 0 ? rs(st.freeAbove) + ' se upar ke har order pe delivery *free* 🛵' : 'Abhi free delivery ka offer nahi hai 🙏 Delivery fee ' + rs(st.fee) + ' hai.', freeline_en: st.freeAbove > 0 ? 'Delivery is *free* on every order above ' + rs(st.freeAbove) + ' 🛵' : 'There’s no free delivery offer right now 🙏 Delivery is ' + rs(st.fee) + '.', hours: INFO.hours.replace(/\s*daily$/i, ''), loc: INFO.loc, brand: st.brand,
     areas: areasOf(), eta_d: ETA.delivery, eta_t: ETA.takeaway, meal: MEAL_P, up: UP_P, dip: 200,
   })[k] ?? m);
 }
